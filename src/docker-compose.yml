@@ -1,5 +1,5 @@
 services:
-  app:
+  paylink:
     build: .
     container_name: paylink
     ports:
@@ -11,7 +11,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+      MSSQL_SA_PASSWORD: "PayLink@2026_Sql"
     ports:
       - "1433:1433"
     volumes:
