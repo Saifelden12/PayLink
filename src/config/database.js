@@ -3,7 +3,7 @@ const sql = require('mssql');
 
 const config = {
     user: 'sa',
-    password: 'PayLink@2026_Sql',
+    password: '${pass}',
     server: 'database',
     port: 1433,
     database: 'PayLink',
