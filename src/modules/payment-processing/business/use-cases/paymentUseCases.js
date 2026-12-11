@@ -1,3 +1,4 @@
+const feesCommissions = require('../../../fees-commissions');
 
 const Payment = require('../classes/Payment');
 
@@ -37,9 +38,22 @@ const paymentUseCases = (
             }
         }
 
+        // Calculate Payment Fee
+        const fee = await feesCommissions.fee.calculateFee(
+            paymentData.serviceId,
+            Number(paymentData.amount)
+        );
+
+        // Calculate Total Amount
+        const totalAmount = Number(
+            (Number(paymentData.amount) + fee).toFixed(2)
+        );
+
         // Create Payment Object
         const payment = new Payment({
             ...paymentData,
+            fee,
+            totalAmount,
             status: 'Initiated'
         });
 
@@ -225,32 +239,100 @@ const paymentUseCases = (
 
 
         // SentToBiller / Unknown -> Completed
-        if (action === 'complete') {
+if (action === 'complete') {
 
-            payment.complete();
+    payment.complete();
 
-            const hold = await getActivePaymentHold(paymentId);
+    const hold = await getActivePaymentHold(paymentId);
 
-            await ledgerUseCases.createLedgerEntry(
-                {
-                    walletId: payment.walletId,
-                    paymentId: payment.paymentId,
-                    amount: payment.totalAmount,
-                    type: 'DEBIT'
-                },
-                ledgerDB
+    let commissionAmount = 0;
+    let agentWallet = null;
+
+    // Calculate Agent Commission
+    if (payment.agentId) {
+
+        const commissionPercentage =
+            await feesCommissions.fee.getCommissionPercentage(
+                payment.serviceId,
+                Number(payment.amount)
             );
 
-            await walletUseCases.releaseHold(
-                hold.holdId,
-                walletDB
+        commissionAmount =
+            feesCommissions.commission.calculateCommission(
+                Number(payment.amount),
+                commissionPercentage
             );
 
-            return await paymentDB.updateStatus(
-                paymentId,
-                payment.status
+        if (commissionAmount > 0) {
+
+            // Get Agent
+            const agent = await accountsWallet.agent.getAgent(
+                payment.agentId
             );
+
+            // Get Agent Wallet
+            agentWallet =
+                await accountsWallet.wallet.getWalletByUserId(
+                    agent.userId
+                );
+
+            // Check Existing Commission
+            const existingCommission =
+                await feesCommissions.commission.getCommissionByPayment(
+                    paymentId
+                );
+
+            if (existingCommission) {
+                throw new Error('Commission already exists');
+            }
         }
+    }
+
+    // Debit Customer Wallet
+    await ledgerUseCases.createLedgerEntry(
+        {
+            walletId: payment.walletId,
+            paymentId: payment.paymentId,
+            amount: payment.totalAmount,
+            type: 'DEBIT'
+        },
+        ledgerDB
+    );
+
+    // Record and Credit Agent Commission
+    if (payment.agentId && commissionAmount > 0) {
+
+        // Create Commission
+        await feesCommissions.commission.createCommission({
+            paymentId: payment.paymentId,
+            agentId: payment.agentId,
+            amount: commissionAmount
+        });
+
+        // Credit Agent Wallet
+        await ledgerUseCases.createLedgerEntry(
+            {
+                walletId: agentWallet.walletId,
+                paymentId: payment.paymentId,
+                amount: commissionAmount,
+                type: 'CREDIT'
+            },
+            ledgerDB
+        );
+    }
+
+    // Release Wallet Hold
+    await walletUseCases.releaseHold(
+        hold.holdId,
+        walletDB
+    );
+
+    // Update Payment Status
+    return await paymentDB.updateStatus(
+        paymentId,
+        payment.status
+    );
+}
 
 
         // Failed -> Refunded
