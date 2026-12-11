@@ -92,10 +92,46 @@ const update = async (customerId, customerData) => {
 };
 
 
+// Get Customer By User ID
+const getByUserId = async (userId) => {
+    const result = await pool.request()
+        .input('userId', sql.Int, userId)
+        .query(`
+            SELECT *
+            FROM Customer
+            WHERE userId = @userId;
+        `);
+
+    return result.recordset[0] || null;
+};
+
+
+// Update Customer Block Status
+const updateBlockStatus = async (customerId, status, blockedUntil = null) => {
+    const result = await pool.request()
+        .input('customerId', sql.Int, customerId)
+        .input('status', sql.VarChar(20), status)
+        .input('blockedUntil', sql.DateTime2, blockedUntil)
+        .query(`
+            UPDATE Customer
+            SET
+                status = @status,
+                blockedUntil = @blockedUntil
+            OUTPUT INSERTED.*
+            WHERE customerId = @customerId;
+        `);
+
+    return result.recordset[0] || null;
+};
+
+
+
 module.exports = {
     createUser,
     createCustomer,
     getByPhone,
     getById,
-    update
+    update,
+    getByUserId,
+    updateBlockStatus
 };

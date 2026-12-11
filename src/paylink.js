@@ -1,32 +1,72 @@
+
 const express = require('express');
 const { connectDB } = require('./config/database');
 
 const app = express();
-const PORT = 5000;
+
+// ================= MIDDLEWARE =================
 
 app.use(express.json());
 
-// Customer Routes
-app.use('/api/customers', require('./modules/accounts-wallet/presentation/routes/CustomerRoutes'));
 
-// Agent Routes
-app.use('/api/agents', require('./modules/accounts-wallet/presentation/routes/AgentRoutes'));
+// ================= BILLER CATALOG ROUTES =================
 
-// Ledger Entry Routes
-app.use('/api/ledger-entries', require('./modules/accounts-wallet/presentation/routes/LedgerEntryRoutes'));
+const billerRoutes = require('./modules/biller-catalog/presentation/routes/BillerRoutes');
 
-// Admin Routes
-app.use('/api/admins', require('./modules/accounts-wallet/presentation/routes/AdminRoutes'));
+const billerServiceRoutes = require('./modules/biller-catalog/presentation/routes/BillerServiceRoutes');
 
-// Support Employee Routes
-app.use('/api/support-employees', require('./modules/accounts-wallet/presentation/routes/SupportEmployeeRoutes'));
+const requiredFieldRoutes = require('./modules/biller-catalog/presentation/routes/ServiceRequiredFieldRoutes');
 
-// Home Route
-app.get('/', (req, res) => {
-    res.send('PayLink is running');
+// Register Biller Routes
+app.use('/api/billers', billerRoutes);
+
+app.use('/api/biller-services', billerServiceRoutes);
+
+app.use('/api/required-fields', requiredFieldRoutes);
+
+
+// ================= PAYMENT PROCESSING ROUTES =================
+
+const paymentRoutes = require('./modules/payment-processing/presentation/routes/PaymentRoutes');
+
+// Register Payment Routes
+app.use('/api/payments', paymentRoutes);
+
+
+// ================= HEALTH CHECK =================
+
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        message: 'PayLink is running',
+        status: 'OK'
+    });
 });
 
-// Start Server
+
+// ================= 404 HANDLER =================
+
+app.use((req, res) => {
+    res.status(404).json({
+        message: `Route not found: ${req.method} ${req.originalUrl}`
+    });
+});
+
+
+// ================= ERROR HANDLER =================
+
+app.use((err, req, res, next) => {
+    console.error('Server Error:', err);
+
+    res.status(500).json({
+        message: 'Internal Server Error'
+    });
+});
+
+
+// ================= START SERVER =================
+
+const PORT = process.env.PORT || 5000;
+
 const startServer = async () => {
     try {
         await connectDB();
@@ -34,6 +74,7 @@ const startServer = async () => {
         app.listen(PORT, () => {
             console.log(`PayLink is running on port ${PORT}`);
         });
+
     } catch (error) {
         console.error('Failed to start PayLink:', error.message);
         process.exit(1);
@@ -41,3 +82,5 @@ const startServer = async () => {
 };
 
 startServer();
+
+module.exports = app;

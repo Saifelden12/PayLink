@@ -139,7 +139,21 @@ const updateHoldStatus = async (holdId, status) => {
         `);
 
 };
+// Get Wallet Hold By Payment ID
+const getHoldByPaymentId = async (paymentId) => {
+    const db = await pool;
 
+    const result = await db.request()
+        .input('paymentId', sql.Int, paymentId)
+        .query(`
+            SELECT TOP 1 *
+            FROM WalletHold
+            WHERE paymentId = @paymentId
+            ORDER BY holdId DESC
+        `);
+
+    return result.recordset[0] || null;
+};
 
 module.exports = {
     create,
@@ -149,5 +163,6 @@ module.exports = {
     getActiveHolds,
     createHold,
     getHoldById,
-    updateHoldStatus
+    updateHoldStatus,
+    getHoldByPaymentId
 };
