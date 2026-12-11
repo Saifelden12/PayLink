@@ -280,17 +280,32 @@ const paymentUseCases = (
             payment.status
         );
     };
+    const getPaymentWithBiller = async (paymentId) => {
+
+    if (!paymentId) {
+        throw new Error('Payment ID is required');
+    }
+
+    const payment = await paymentDB.getPaymentWithBiller(paymentId);
+
+    if (!payment) {
+        throw new Error('Payment not found');
+    }
+
+    return payment;
+};
 
 
-    return {
-        createPayment,
-        getPayment,
-        getAllPayments,
-        getPaymentsByCustomer,
-        getPaymentsByWallet,
-        getPaymentsByStatus,
-        transitionPayment
-    };
+return {
+    createPayment,
+    getPayment,
+    getPaymentWithBiller,
+    getAllPayments,
+    getPaymentsByCustomer,
+    getPaymentsByWallet,
+    getPaymentsByStatus,
+    transitionPayment
+};
 };
 
 module.exports = paymentUseCases;

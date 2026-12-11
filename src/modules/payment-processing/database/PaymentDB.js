@@ -212,6 +212,29 @@ const getRecentPaymentCount = async (userId) => {
     return result.recordset[0].paymentCount;
 };
 
+// Get Payment With Biller Information
+const getPaymentWithBiller = async (paymentId) => {
+    const db = await pool;
+
+    const result = await db.request()
+        .input('paymentId', sql.Int, paymentId)
+        .query(`
+            SELECT
+                p.*,
+                bs.billerId,
+                bs.name AS serviceName,
+                b.name AS billerName
+            FROM Payment p
+            INNER JOIN BillerService bs
+                ON p.serviceId = bs.serviceId
+            INNER JOIN Biller b
+                ON bs.billerId = b.billerId
+            WHERE p.paymentId = @paymentId;
+        `);
+
+    return result.recordset[0] || null;
+};
+
 
 module.exports = {
     create,
@@ -223,5 +246,6 @@ module.exports = {
     updateStatus,
     getByStatus,
     getDailyPaymentTotal,
-    getRecentPaymentCount
+    getRecentPaymentCount,
+    getPaymentWithBiller
 };

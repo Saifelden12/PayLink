@@ -1,9 +1,16 @@
+
 services:
   paylink:
     build: .
     container_name: paylink
     ports:
       - "5000:5000"
+    environment:
+      ELECTROCO_BASE_URL: http://mock-billers:5001/electroco
+      ELECTROCO_API_KEY: mock-key
+    depends_on:
+      - database
+      - mock-billers
 
   database:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -11,11 +18,20 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: ""
+      MSSQL_SA_PASSWORD: "PayLink@2026_Sql"
     ports:
       - "1433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
+
+  mock-billers:
+    build:
+      context: .
+      dockerfile: mock-billers/Dockerfile
+    container_name: paylink-mock-billers
+    ports:
+      - "5001:5001"
+
 
 volumes:
   sqlserver_data:

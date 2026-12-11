@@ -1,4 +1,5 @@
 
+require('dotenv').config();
 const express = require('express');
 const { connectDB } = require('./config/database');
 
@@ -31,6 +32,13 @@ const paymentRoutes = require('./modules/payment-processing/presentation/routes/
 
 // Register Payment Routes
 app.use('/api/payments', paymentRoutes);
+
+// ================= biller integration ROUTES =================
+const billerIntegrationRoutes = require(
+    './modules/biller-integration/presentation/routes/BillerIntegrationRoutes'
+);
+
+app.use('/api/biller-integration', billerIntegrationRoutes);
 
 
 // ================= HEALTH CHECK =================
