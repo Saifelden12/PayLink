@@ -41,6 +41,18 @@ const billerIntegrationRoutes = require(
 app.use('/api/biller-integration', billerIntegrationRoutes);
 
 
+// ================= FEES AND COMMISSIONS ROUTES =================
+
+const feeRoutes = require('./modules/fees-commissions/presentation/routes/FeeRoutes');
+
+const commissionRoutes = require('./modules/fees-commissions/presentation/routes/CommissionRoutes');
+
+// Register Fees and Commissions Routes
+app.use('/api/fees', feeRoutes);
+
+app.use('/api/commissions', commissionRoutes);
+
+
 // ================= HEALTH CHECK =================
 
 app.get('/health', (req, res) => {

@@ -7,10 +7,26 @@ const refundUseCases = require('./business/use-cases/refundUseCases');
 const adminUseCases = require('./business/use-cases/adminUseCases');
 const supportEmployeeUseCases = require('./business/use-cases/supportEmployeeUseCases');
 
+const agentDB = require('./database/AgentDB');
+const walletDB = require('./database/WalletDB');
+
 module.exports = {
     customer: customerUseCases,
-    agent: agentUseCases,
-    wallet: walletUseCases,
+
+    agent: {
+        ...agentUseCases,
+
+        getAgent: (agentId) =>
+            agentUseCases.getAgent(agentId, agentDB)
+    },
+
+    wallet: {
+        ...walletUseCases,
+
+        getWalletByUserId: (userId) =>
+            walletUseCases.getWalletByUserId(userId, walletDB)
+    },
+
     ledger: ledgerUseCases,
     refund: refundUseCases,
     admin: adminUseCases,

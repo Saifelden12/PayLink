@@ -165,9 +165,22 @@ const updateHoldStatus = async (holdId, status, walletDB) => {
     return await walletDB.updateHoldStatus(holdId, status);
 };
 
+// Get Wallet By User ID
+const getWalletByUserId = async (userId, walletDB) => {
+
+    const wallet = await walletDB.getByUserId(userId);
+
+    if (!wallet) {
+        throw new Error('Wallet not found');
+    }
+
+    return wallet;
+};
+
 module.exports = {
     createWallet,
     getWallet,
+    getWalletByUserId,
     getWalletBalance,
     topUpWallet,
     createHold,
