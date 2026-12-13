@@ -266,6 +266,17 @@ const paymentUseCases = (paymentDB) => {
     };
 
 
+    // Get Payments By Biller And Date
+    const getPaymentsByBillerAndDate = async (billerId, date) => {
+
+        return await paymentDB.getByBillerAndDate(
+            billerId,
+            date
+        );
+    };
+
+
+
     return {
         createPayment,
         getPayment,
@@ -274,7 +285,8 @@ const paymentUseCases = (paymentDB) => {
         getPaymentsByWallet,
         getPaymentsByStatus,
         transitionPayment,
-        getPaymentWithBiller
+        getPaymentWithBiller,
+        getPaymentsByBillerAndDate
     };
 };
 

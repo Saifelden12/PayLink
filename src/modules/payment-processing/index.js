@@ -26,6 +26,9 @@ module.exports = {
         getPaymentsByStatus: (status) =>
             payment.getPaymentsByStatus(status),
 
+        getPaymentsByBillerAndDate: (billerId, date) =>
+            payment.getPaymentsByBillerAndDate(billerId, date),
+
         transitionPayment: (paymentId, action) =>
             payment.transitionPayment(paymentId, action),
 

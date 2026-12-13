@@ -17,8 +17,15 @@ const accountsWallet = require('./modules/accounts-wallet');
 
 const paymentProcessing = require('./modules/payment-processing');
 
+const billerIntegration = require('./modules/biller-integration');
+
 // Inject Payment Service into Accounts Wallet
 accountsWallet.initializePaymentService(
+    paymentProcessing.payment
+);
+
+// Initialize Biller Integration and Reconciliation
+billerIntegration.initialize(
     paymentProcessing.payment
 );
 
@@ -133,6 +140,34 @@ const billerIntegrationRoutes =
 
 // Register Routes
 app.use('/api/biller-integration', billerIntegrationRoutes);
+
+
+// ================= RECONCILIATION ROUTES =================
+
+// Controller
+const createReconciliationController = require(
+    './modules/biller-integration/presentation/controllers/ReconciliationController'
+);
+
+// Routes
+const createReconciliationRoutes = require(
+    './modules/biller-integration/presentation/routes/ReconciliationRoutes'
+);
+
+// Inject Biller Integration Public Interface into Controller
+const reconciliationController =
+    createReconciliationController(
+        billerIntegration
+    );
+
+// Create Reconciliation Routes
+const reconciliationRoutes =
+    createReconciliationRoutes(
+        reconciliationController
+    );
+
+// Register Routes
+app.use('/api/reconciliations', reconciliationRoutes);
 
 
 // ================= FEES AND COMMISSIONS ROUTES =================

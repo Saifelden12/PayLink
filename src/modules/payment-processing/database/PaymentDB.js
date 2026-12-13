@@ -236,6 +236,30 @@ const getPaymentWithBiller = async (paymentId) => {
 };
 
 
+// Get Payments By Biller And Date
+const getByBillerAndDate = async (billerId, date) => {
+    const db = await pool;
+
+    const result = await db.request()
+        .input('billerId', sql.Int, billerId)
+        .input('date', sql.Date, date)
+        .query(`
+            SELECT p.*
+            FROM Payment p
+            INNER JOIN BillerService bs
+                ON p.serviceId = bs.serviceId
+            WHERE bs.billerId = @billerId
+              AND p.status = 'Completed'
+              AND p.[date] >= @date
+              AND p.[date] < DATEADD(DAY, 1, @date)
+            ORDER BY p.[date], p.paymentId;
+        `);
+
+    return result.recordset;
+};
+
+
+
 module.exports = {
     create,
     getById,
@@ -247,5 +271,6 @@ module.exports = {
     getByStatus,
     getDailyPaymentTotal,
     getRecentPaymentCount,
-    getPaymentWithBiller
+    getPaymentWithBiller,
+    getByBillerAndDate
 };

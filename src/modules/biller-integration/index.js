@@ -1,7 +1,15 @@
+
 const BillerAdapterFactory = require('./business/classes/BillerAdapterFactory');
 
 const BillerIntegrationUseCases = require('./business/use-cases/BillerIntegrationUseCases');
+const ReconciliationUseCases = require('./business/use-cases/ReconciliationUseCases');
 
+// Database
+const reconciliationDB = require('./database/ReconciliationDB');
+const reconciliationItemDB = require('./database/ReconciliationItemDB');
+
+
+// Adapters
 const adapters = {
     ElectroCo: BillerAdapterFactory.create('ElectroCo'),
     AquaCo: BillerAdapterFactory.create('AquaCo'),
@@ -9,14 +17,20 @@ const adapters = {
     NetCo: BillerAdapterFactory.create('NetCo')
 };
 
-let billerIntegrationUseCases = null;
 
+// Use Cases Instances
+let billerIntegrationUseCases = null;
+let reconciliationUseCases = null;
+
+
+// Initialize
 const initialize = (paymentUseCases) => {
 
     if (!paymentUseCases) {
         throw new Error('Payment Use Cases are required');
     }
 
+    // Initialize Biller Integration
     billerIntegrationUseCases = new BillerIntegrationUseCases({
         electroCoAdapter: adapters.ElectroCo,
         aquaCoAdapter: adapters.AquaCo,
@@ -24,9 +38,19 @@ const initialize = (paymentUseCases) => {
         netCoAdapter: adapters.NetCo,
         paymentUseCases
     });
+
+    // Initialize Reconciliation
+    reconciliationUseCases = ReconciliationUseCases(
+        reconciliationDB,
+        reconciliationItemDB,
+        paymentUseCases
+    );
 };
 
+
+// Get Biller Integration Use Cases
 const getUseCases = () => {
+
     if (!billerIntegrationUseCases) {
         throw new Error('Biller Integration is not initialized');
     }
@@ -34,9 +58,23 @@ const getUseCases = () => {
     return billerIntegrationUseCases;
 };
 
+
+// Get Reconciliation Use Cases
+const getReconciliationUseCases = () => {
+
+    if (!reconciliationUseCases) {
+        throw new Error('Reconciliation is not initialized');
+    }
+
+    return reconciliationUseCases;
+};
+
+
 module.exports = {
+
     initialize,
 
+    // Biller Integration
     inquireBill: (billerName, inputData) =>
         getUseCases().inquireBill(billerName, inputData),
 
@@ -53,5 +91,31 @@ module.exports = {
         getUseCases().createBatchFile(payments),
 
     processBatchResult: (resultData) =>
-        getUseCases().processBatchResult(resultData)
+        getUseCases().processBatchResult(resultData),
+
+
+    // Reconciliation
+    createReconciliation: (billerId, date, settlementData) =>
+        getReconciliationUseCases().createReconciliation(
+            billerId,
+            date,
+            settlementData
+        ),
+
+    getReconciliationReport: (reconciliationId) =>
+        getReconciliationUseCases().getReconciliationReport(
+            reconciliationId
+        ),
+
+    getReconciliation: (reconciliationId) =>
+        getReconciliationUseCases().getReconciliation(
+            reconciliationId
+        ),
+
+    getAllReconciliations: () =>
+        getReconciliationUseCases().getAllReconciliations(),
+
+    getReconciliationsByBiller: (billerId) =>
+        getReconciliationUseCases().getReconciliationsByBiller(billerId)
+
 };
