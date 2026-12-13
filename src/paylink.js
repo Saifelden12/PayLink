@@ -3,8 +3,12 @@ require('dotenv').config();
 
 const express = require('express');
 const { connectDB } = require('./config/database');
+const notificationRoutes = require(
+    './modules/notifications/presentation/routes/notificationRoutes'
+);
 
 const app = express();
+app.use('/api/notifications', notificationRoutes);
 
 // ================= MIDDLEWARE =================
 
