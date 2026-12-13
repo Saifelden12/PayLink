@@ -9,6 +9,7 @@ module.exports = [
         process: 'readonly',
         console: 'readonly',
         fetch: 'readonly',
+        AbortSignal: 'readonly',
         setTimeout: 'readonly',
         __dirname: 'readonly',
       },

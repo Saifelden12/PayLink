@@ -1,21 +1,53 @@
-
 const feesCommissions = require('../../../fees-commissions');
 const Payment = require('../classes/Payment');
 const accountsWallet = require('../../../accounts-wallet/index.js');
 const fraudCheckUseCases = require('./fraudCheckUseCases');
+const notifications = require('../../../notifications');
 
 const walletUseCases = accountsWallet.wallet;
 const ledgerUseCases = accountsWallet.ledger;
-
 
 const paymentUseCases = (paymentDB) => {
 
     const fraudChecks = fraudCheckUseCases(paymentDB);
 
+    // Send Payment Notifications
+    const sendPaymentNotifications = async (payment, templateName) => {
+        try {
+            const results =
+                await notifications.notification.sendPaymentNotifications(
+                    payment,
+                    templateName
+                );
+
+            for (const result of results) {
+                if (result.status === 'rejected') {
+                    console.error(
+                        'Notification failed:',
+                        result.reason
+                    );
+                }
+
+                if (
+                    result.status === 'fulfilled' &&
+                    result.value.status === 'FAILED'
+                ) {
+                    console.error(
+                        'Notification failed after retries:',
+                        result.value.notificationId
+                    );
+                }
+            }
+        } catch (error) {
+            console.error(
+                'Payment notifications failed:',
+                error.message
+            );
+        }
+    };
 
     // Create Payment
     const createPayment = async (paymentData) => {
-
         const existingPayment =
             await paymentDB.getByIdempotencyKey(
                 paymentData.idempotencyKey
@@ -47,10 +79,8 @@ const paymentUseCases = (paymentDB) => {
         return await paymentDB.create(payment);
     };
 
-
     // Get Payment
     const getPayment = async (paymentId) => {
-
         const payment = await paymentDB.getById(paymentId);
 
         if (!payment) {
@@ -60,34 +90,28 @@ const paymentUseCases = (paymentDB) => {
         return payment;
     };
 
-
     // Get All Payments
     const getAllPayments = async () => {
         return await paymentDB.getAll();
     };
-
 
     // Get Payments By Customer
     const getPaymentsByCustomer = async (customerId) => {
         return await paymentDB.getByCustomerId(customerId);
     };
 
-
     // Get Payments By Wallet
     const getPaymentsByWallet = async (walletId) => {
         return await paymentDB.getByWalletId(walletId);
     };
-
 
     // Get Payments By Status
     const getPaymentsByStatus = async (status) => {
         return await paymentDB.getByStatus(status);
     };
 
-
     // Get Active Payment Hold
     const getActivePaymentHold = async (paymentId) => {
-
         const hold =
             await walletUseCases.getHoldByPaymentId(paymentId);
 
@@ -102,10 +126,8 @@ const paymentUseCases = (paymentDB) => {
         return hold;
     };
 
-
     // Transition Payment
     const transitionPayment = async (paymentId, action) => {
-
         const paymentData = await paymentDB.getById(paymentId);
 
         if (!paymentData) {
@@ -128,17 +150,14 @@ const paymentUseCases = (paymentDB) => {
             throw new Error('Invalid payment action');
         }
 
-
         // Hold Funds
         if (action === 'holdFunds') {
-
             const balance =
                 await walletUseCases.getWalletBalance(
                     payment.walletId
                 );
 
             if (balance < payment.totalAmount) {
-
                 payment.reject();
 
                 return await paymentDB.updateStatus(
@@ -161,10 +180,8 @@ const paymentUseCases = (paymentDB) => {
             );
         }
 
-
         // Complete Payment
         if (action === 'complete') {
-
             payment.complete();
 
             const hold =
@@ -191,7 +208,6 @@ const paymentUseCases = (paymentDB) => {
                 );
 
             if (!existingCommission) {
-
                 await paymentDB.createCommission({
                     paymentId: payment.paymentId,
                     agentId: payment.agentId,
@@ -217,16 +233,23 @@ const paymentUseCases = (paymentDB) => {
 
             await walletUseCases.releaseHold(hold.holdId);
 
-            return await paymentDB.updateStatus(
-                paymentId,
-                payment.status
-            );
-        }
+            const updatedPayment =
+                await paymentDB.updateStatus(
+                    paymentId,
+                    payment.status
+                );
 
+            // Send Completed Payment Notifications
+            await sendPaymentNotifications(
+                payment,
+                'PAYMENT_COMPLETED'
+            );
+
+            return updatedPayment;
+        }
 
         // Refund Payment
         if (action === 'refund') {
-
             payment.refund();
 
             const hold =
@@ -234,26 +257,43 @@ const paymentUseCases = (paymentDB) => {
 
             await walletUseCases.releaseHold(hold.holdId);
 
-            return await paymentDB.updateStatus(
-                paymentId,
-                payment.status
-            );
-        }
+            const updatedPayment =
+                await paymentDB.updateStatus(
+                    paymentId,
+                    payment.status
+                );
 
+            // Send Refunded Payment Notifications
+            await sendPaymentNotifications(
+                payment,
+                'PAYMENT_REFUNDED'
+            );
+
+            return updatedPayment;
+        }
 
         // Other Actions
         payment[action]();
 
-        return await paymentDB.updateStatus(
-            paymentId,
-            payment.status
-        );
-    };
+        const updatedPayment =
+            await paymentDB.updateStatus(
+                paymentId,
+                payment.status
+            );
 
+        // Send Failed Payment Notifications
+        if (action === 'fail') {
+            await sendPaymentNotifications(
+                payment,
+                'PAYMENT_FAILED'
+            );
+        }
+
+        return updatedPayment;
+    };
 
     // Get Payment With Biller
     const getPaymentWithBiller = async (paymentId) => {
-
         const payment = await getPayment(paymentId);
 
         const biller =
@@ -265,17 +305,13 @@ const paymentUseCases = (paymentDB) => {
         };
     };
 
-
     // Get Payments By Biller And Date
     const getPaymentsByBillerAndDate = async (billerId, date) => {
-
         return await paymentDB.getByBillerAndDate(
             billerId,
             date
         );
     };
-
-
 
     return {
         createPayment,
@@ -289,6 +325,5 @@ const paymentUseCases = (paymentDB) => {
         getPaymentsByBillerAndDate
     };
 };
-
 
 module.exports = paymentUseCases;

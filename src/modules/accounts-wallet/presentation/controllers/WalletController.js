@@ -1,6 +1,7 @@
 
 const walletUseCases = require('../../business/use-cases/walletUseCases');
 const walletDB = require('../../database/WalletDB');
+const paymentProcessing = require('../../../payment-processing');
 
 // Create Wallet
 const createWallet = async (req, res) => {
@@ -20,11 +21,10 @@ const createWallet = async (req, res) => {
 // Top-Up Wallet
 const topUpWallet = async (req, res) => {
     try {
-        // PaymentDB will be connected when Payment Processing is implemented.
         const payment = await walletUseCases.topUpWallet(
             req.body,
             walletDB,
-            paymentDB
+            paymentProcessing.payment
         );
 
         return res.status(201).json({

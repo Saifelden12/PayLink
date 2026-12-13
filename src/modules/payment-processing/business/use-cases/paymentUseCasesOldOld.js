@@ -3,7 +3,6 @@ const feesCommissions = require('../../../fees-commissions');
 const Payment = require('../classes/Payment');
 const accountsWallet = require('../../../accounts-wallet/index.js');
 const fraudCheckUseCases = require('./fraudCheckUseCases');
-const notifications = require('../../../notifications');
 
 const walletUseCases = accountsWallet.wallet;
 const ledgerUseCases = accountsWallet.ledger;
@@ -12,47 +11,6 @@ const ledgerUseCases = accountsWallet.ledger;
 const paymentUseCases = (paymentDB) => {
 
     const fraudChecks = fraudCheckUseCases(paymentDB);
-
-
-    // Send Payment Notifications
-    const sendPaymentNotifications = async (payment, templateName) => {
-
-        try {
-
-            const results =
-                await notifications.notification.sendPaymentNotifications(
-                    payment,
-                    templateName
-                );
-
-            for (const result of results) {
-
-                if (result.status === 'rejected') {
-                    console.error(
-                        'Notification failed:',
-                        result.reason
-                    );
-                }
-
-                if (
-                    result.status === 'fulfilled' &&
-                    result.value.status === 'FAILED'
-                ) {
-                    console.error(
-                        'Notification failed after retries:',
-                        result.value.notificationId
-                    );
-                }
-            }
-
-        } catch (error) {
-
-            console.error(
-                'Payment notifications failed:',
-                error.message
-            );
-        }
-    };
 
 
     // Create Payment
@@ -259,20 +217,10 @@ const paymentUseCases = (paymentDB) => {
 
             await walletUseCases.releaseHold(hold.holdId);
 
-            // Update Payment Status
-            const updatedPayment =
-                await paymentDB.updateStatus(
-                    paymentId,
-                    payment.status
-                );
-
-            // Send Completed Payment Notifications
-            await sendPaymentNotifications(
-                payment,
-                'PAYMENT_COMPLETED'
+            return await paymentDB.updateStatus(
+                paymentId,
+                payment.status
             );
-
-            return updatedPayment;
         }
 
 
@@ -286,42 +234,20 @@ const paymentUseCases = (paymentDB) => {
 
             await walletUseCases.releaseHold(hold.holdId);
 
-            // Update Payment Status
-            const updatedPayment =
-                await paymentDB.updateStatus(
-                    paymentId,
-                    payment.status
-                );
-
-            // Send Refunded Payment Notifications
-            await sendPaymentNotifications(
-                payment,
-                'PAYMENT_REFUNDED'
+            return await paymentDB.updateStatus(
+                paymentId,
+                payment.status
             );
-
-            return updatedPayment;
         }
 
 
         // Other Actions
         payment[action]();
 
-        const updatedPayment =
-            await paymentDB.updateStatus(
-                paymentId,
-                payment.status
-            );
-
-        // Send Failed Payment Notifications
-        if (action === 'fail') {
-
-            await sendPaymentNotifications(
-                payment,
-                'PAYMENT_FAILED'
-            );
-        }
-
-        return updatedPayment;
+        return await paymentDB.updateStatus(
+            paymentId,
+            payment.status
+        );
     };
 
 
@@ -340,6 +266,17 @@ const paymentUseCases = (paymentDB) => {
     };
 
 
+    // Get Payments By Biller And Date
+    const getPaymentsByBillerAndDate = async (billerId, date) => {
+
+        return await paymentDB.getByBillerAndDate(
+            billerId,
+            date
+        );
+    };
+
+
+
     return {
         createPayment,
         getPayment,
@@ -348,7 +285,8 @@ const paymentUseCases = (paymentDB) => {
         getPaymentsByWallet,
         getPaymentsByStatus,
         transitionPayment,
-        getPaymentWithBiller
+        getPaymentWithBiller,
+        getPaymentsByBillerAndDate
     };
 };
 
