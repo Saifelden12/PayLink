@@ -17,6 +17,7 @@ const createWallet = async (walletData, walletDB) => {
     return await walletDB.create(wallet);
 };
 
+
 // Get Wallet
 const getWallet = async (walletId, walletDB) => {
     const wallet = await walletDB.getById(walletId);
@@ -27,6 +28,7 @@ const getWallet = async (walletId, walletDB) => {
 
     return wallet;
 };
+
 
 // Get Wallet Balance
 const getWalletBalance = async (walletId, walletDB) => {
@@ -68,8 +70,9 @@ const getWalletBalance = async (walletId, walletDB) => {
     };
 };
 
+
 // Top-Up Wallet
-const topUpWallet = async (topUpData, walletDB, paymentDB) => {
+const topUpWallet = async (topUpData, walletDB, paymentService) => {
     const wallet = await walletDB.getById(topUpData.walletId);
 
     if (!wallet) {
@@ -82,15 +85,21 @@ const topUpWallet = async (topUpData, walletDB, paymentDB) => {
         throw new Error('Top-up amount must be greater than zero');
     }
 
-    const payment = await paymentDB.create({
+    if (!paymentService || typeof paymentService.createPayment !== 'function') {
+        throw new Error('Payment service is required');
+    }
+
+    const payment = await paymentService.createPayment({
         customerId: topUpData.customerId,
         walletId: wallet.walletId,
         amount,
-        type: 'TOP_UP'
+        type: 'TOP_UP',
+        idempotencyKey: topUpData.idempotencyKey
     });
 
     return payment;
 };
+
 
 // Create Wallet Hold
 const createHold = async (holdData, walletDB) => {
@@ -124,6 +133,7 @@ const createHold = async (holdData, walletDB) => {
     return await walletDB.createHold(hold);
 };
 
+
 // Get Wallet Hold
 const getHold = async (holdId, walletDB) => {
     const hold = await walletDB.getHoldById(holdId);
@@ -134,6 +144,7 @@ const getHold = async (holdId, walletDB) => {
 
     return hold;
 };
+
 
 // Release Wallet Hold
 const releaseHold = async (holdId, walletDB) => {
@@ -150,6 +161,7 @@ const releaseHold = async (holdId, walletDB) => {
     );
 };
 
+
 // Update Wallet Hold Status
 const updateHoldStatus = async (holdId, status, walletDB) => {
     const hold = await walletDB.getHoldById(holdId);
@@ -165,9 +177,9 @@ const updateHoldStatus = async (holdId, status, walletDB) => {
     return await walletDB.updateHoldStatus(holdId, status);
 };
 
+
 // Get Wallet By User ID
 const getWalletByUserId = async (userId, walletDB) => {
-
     const wallet = await walletDB.getByUserId(userId);
 
     if (!wallet) {
@@ -177,6 +189,19 @@ const getWalletByUserId = async (userId, walletDB) => {
     return wallet;
 };
 
+
+// Get Hold By Payment ID
+const getHoldByPaymentId = async (paymentId, walletDB) => {
+    const hold = await walletDB.getHoldByPaymentId(paymentId);
+
+    if (!hold) {
+        throw new Error('Wallet hold not found');
+    }
+
+    return hold;
+};
+
+
 module.exports = {
     createWallet,
     getWallet,
@@ -185,6 +210,7 @@ module.exports = {
     topUpWallet,
     createHold,
     getHold,
+    getHoldByPaymentId,
     releaseHold,
     updateHoldStatus
 };

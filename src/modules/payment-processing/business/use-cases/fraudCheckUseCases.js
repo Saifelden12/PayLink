@@ -1,4 +1,7 @@
 
+const accountsWallet = require('../../../accounts-wallet');
+
+// Create Fraud Error
 const createFraudError = (message) => {
     const error = new Error(message);
     error.code = 'FRAUD_CHECK_REJECTED';
@@ -31,20 +34,12 @@ class FraudHandler {
 // Handler 1: Blocked Account
 class BlockedAccountHandler extends FraudHandler {
 
-    constructor(customerDB) {
-        super();
-        this.customerDB = customerDB;
-    }
-
     async handle(context) {
 
-        const customer = await this.customerDB.getById(
-            context.customerId
-        );
-
-        if (!customer) {
-            throw new Error('Customer not found');
-        }
+        const customer =
+            await accountsWallet.customer.getCustomer(
+                context.customerId
+            );
 
         context.customer = customer;
 
@@ -66,7 +61,7 @@ class BlockedAccountHandler extends FraudHandler {
                 );
             }
 
-            await this.customerDB.updateBlockStatus(
+            await accountsWallet.customer.updateCustomerBlockStatus(
                 customer.customerId,
                 'ACTIVE',
                 null
@@ -152,9 +147,8 @@ class DailyLimitHandler extends FraudHandler {
 // Handler 4: Velocity Check
 class VelocityHandler extends FraudHandler {
 
-    constructor(customerDB, paymentDB) {
+    constructor(paymentDB) {
         super();
-        this.customerDB = customerDB;
         this.paymentDB = paymentDB;
     }
 
@@ -171,7 +165,7 @@ class VelocityHandler extends FraudHandler {
                 Date.now() + 10 * 60 * 1000
             );
 
-            await this.customerDB.updateBlockStatus(
+            await accountsWallet.customer.updateCustomerBlockStatus(
                 context.customer.customerId,
                 'BLOCKED',
                 blockedUntil
@@ -188,11 +182,11 @@ class VelocityHandler extends FraudHandler {
 
 
 // Fraud Check Use Cases
-const fraudCheckUseCases = (customerDB, paymentDB) => {
+const fraudCheckUseCases = (paymentDB) => {
 
     // Create Handlers
     const blockedAccountHandler =
-        new BlockedAccountHandler(customerDB);
+        new BlockedAccountHandler();
 
     const paymentAmountHandler =
         new PaymentAmountHandler();
@@ -201,14 +195,14 @@ const fraudCheckUseCases = (customerDB, paymentDB) => {
         new DailyLimitHandler(paymentDB);
 
     const velocityHandler =
-        new VelocityHandler(customerDB, paymentDB);
+        new VelocityHandler(paymentDB);
 
 
     // Build Chain
-blockedAccountHandler
-    .setNext(paymentAmountHandler)
-    .setNext(velocityHandler)
-    .setNext(dailyLimitHandler);
+    blockedAccountHandler
+        .setNext(paymentAmountHandler)
+        .setNext(velocityHandler)
+        .setNext(dailyLimitHandler);
 
 
     // Execute Chain

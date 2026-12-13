@@ -1,5 +1,6 @@
 
 require('dotenv').config();
+
 const express = require('express');
 const { connectDB } = require('./config/database');
 
@@ -10,15 +11,86 @@ const app = express();
 app.use(express.json());
 
 
+// ================= MODULE COMPOSITION =================
+
+const accountsWallet = require('./modules/accounts-wallet');
+
+const paymentProcessing = require('./modules/payment-processing');
+
+// Inject Payment Service into Accounts Wallet
+accountsWallet.initializePaymentService(
+    paymentProcessing.payment
+);
+
+
+// ================= ACCOUNTS WALLET ROUTES =================
+
+// Admin Routes
+const adminRoutes = require(
+    './modules/accounts-wallet/presentation/routes/AdminRoutes'
+);
+
+// Agent Routes
+const agentRoutes = require(
+    './modules/accounts-wallet/presentation/routes/AgentRoutes'
+);
+
+// Customer Routes
+const customerRoutes = require(
+    './modules/accounts-wallet/presentation/routes/CustomerRoutes'
+);
+
+// Ledger Entry Routes
+const ledgerEntryRoutes = require(
+    './modules/accounts-wallet/presentation/routes/LedgerEntryRoutes'
+);
+
+// Refund Routes
+const refundRoutes = require(
+    './modules/accounts-wallet/presentation/routes/RefundRoutes'
+);
+
+// Support Employee Routes
+const supportEmployeeRoutes = require(
+    './modules/accounts-wallet/presentation/routes/SupportEmployeeRoutes'
+);
+
+// Wallet Routes
+const walletRoutes = require(
+    './modules/accounts-wallet/presentation/routes/WalletRoutes'
+);
+
+
+// Register Accounts Wallet Routes
+app.use('/api/admins', adminRoutes);
+
+app.use('/api/agents', agentRoutes);
+
+app.use('/api/customers', customerRoutes);
+
+app.use('/api/ledger-entries', ledgerEntryRoutes);
+
+app.use('/api/refunds', refundRoutes);
+
+app.use('/api/support-employees', supportEmployeeRoutes);
+
+app.use('/api/wallets', walletRoutes);
+
+
 // ================= BILLER CATALOG ROUTES =================
 
-const billerRoutes = require('./modules/biller-catalog/presentation/routes/BillerRoutes');
+const billerRoutes = require(
+    './modules/biller-catalog/presentation/routes/BillerRoutes'
+);
 
-const billerServiceRoutes = require('./modules/biller-catalog/presentation/routes/BillerServiceRoutes');
+const billerServiceRoutes = require(
+    './modules/biller-catalog/presentation/routes/BillerServiceRoutes'
+);
 
-const requiredFieldRoutes = require('./modules/biller-catalog/presentation/routes/ServiceRequiredFieldRoutes');
+const requiredFieldRoutes = require(
+    './modules/biller-catalog/presentation/routes/ServiceRequiredFieldRoutes'
+);
 
-// Register Biller Routes
 app.use('/api/billers', billerRoutes);
 
 app.use('/api/biller-services', billerServiceRoutes);
@@ -28,26 +100,51 @@ app.use('/api/required-fields', requiredFieldRoutes);
 
 // ================= PAYMENT PROCESSING ROUTES =================
 
-const paymentRoutes = require('./modules/payment-processing/presentation/routes/PaymentRoutes');
+const paymentRoutes = require(
+    './modules/payment-processing/presentation/routes/PaymentRoutes'
+);
 
-// Register Payment Routes
 app.use('/api/payments', paymentRoutes);
 
-// ================= biller integration ROUTES =================
-const billerIntegrationRoutes = require(
+
+// ================= BILLER INTEGRATION COMPOSITION =================
+
+// Controller
+const createBillerIntegrationController = require(
+    './modules/biller-integration/presentation/controllers/BillerIntegrationController'
+);
+
+// Routes
+const createBillerIntegrationRoutes = require(
     './modules/biller-integration/presentation/routes/BillerIntegrationRoutes'
 );
 
+// Inject Payment Processing Public Interface into Controller
+const billerIntegrationController =
+    createBillerIntegrationController(
+        paymentProcessing.payment
+    );
+
+// Create Biller Integration Routes
+const billerIntegrationRoutes =
+    createBillerIntegrationRoutes(
+        billerIntegrationController
+    );
+
+// Register Routes
 app.use('/api/biller-integration', billerIntegrationRoutes);
 
 
 // ================= FEES AND COMMISSIONS ROUTES =================
 
-const feeRoutes = require('./modules/fees-commissions/presentation/routes/FeeRoutes');
+const feeRoutes = require(
+    './modules/fees-commissions/presentation/routes/FeeRoutes'
+);
 
-const commissionRoutes = require('./modules/fees-commissions/presentation/routes/CommissionRoutes');
+const commissionRoutes = require(
+    './modules/fees-commissions/presentation/routes/CommissionRoutes'
+);
 
-// Register Fees and Commissions Routes
 app.use('/api/fees', feeRoutes);
 
 app.use('/api/commissions', commissionRoutes);
