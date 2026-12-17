@@ -1,3 +1,4 @@
+
 const Notification = require('../classes/Notification');
 const NotificationSubject = require('../classes/NotificationSubject');
 
@@ -17,8 +18,9 @@ const channels = {
 // Message Templates
 const templates = {
     PAYMENT_COMPLETED: 'Your payment of {amount} EGP was successful.',
-    PAYMENT_FAILED: 'Your payment has failed.',
-    PAYMENT_REFUNDED: 'Your payment has been refunded.'
+    PAYMENT_FAILED: 'Your payment has failed. Reason: {reason}',
+    PAYMENT_REFUNDED: 'Your payment has been refunded.',
+    PAYMENT_PROCESSING: 'Your payment of {amount} EGP is being processed.'
 };
 
 
@@ -129,17 +131,14 @@ const sendNotification = async (notificationId, notificationDB) => {
 
         await notificationDB.update(notification);
 
-        // Successfully Sent
         if (notification.status === 'SENT') {
             return notification;
         }
 
-        // Maximum Retries Reached
         if (!notification.canRetry()) {
             return notification;
         }
 
-        // Prepare Next Attempt
         notification.retry();
 
         await notificationDB.update(notification);
@@ -190,25 +189,23 @@ const createAndSendNotification = async (
 const sendPaymentNotifications = async (
     payment,
     templateName,
-    notificationDB
+    notificationDB,
+    reason = 'The biller rejected the payment'
 ) => {
 
-    // Generate Message
     const message = generateMessage(templateName, {
-        amount: payment.amount
+        amount: payment.amount,
+        reason
     });
 
-    // Create Subject
     const subject = new NotificationSubject();
 
-    // Inject Notification Use Case
     const notificationHandler = (notificationData) =>
         createAndSendNotification(
             notificationData,
             notificationDB
         );
 
-    // Create And Subscribe Observers
     for (const Channel of Object.values(channels)) {
 
         const observer = new Channel(notificationHandler);
@@ -216,14 +213,12 @@ const sendPaymentNotifications = async (
         subject.subscribe(observer);
     }
 
-    // Create Notification Event
     const event = {
         customerId: payment.customerId,
         paymentId: payment.paymentId,
         message
     };
 
-    // Notify All Observers
     return await subject.notify(event);
 };
 

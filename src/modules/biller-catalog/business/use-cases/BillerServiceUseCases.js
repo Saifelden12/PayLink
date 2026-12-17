@@ -1,3 +1,4 @@
+
 const BillerService = require('../classes/BillerService');
 
 // Validate Amount Limits
@@ -35,7 +36,7 @@ const createService = async (serviceData, billerServiceDB, billerDB) => {
 
     const service = new BillerService(serviceData);
 
-    await billerServiceDB.create(service);
+    return await billerServiceDB.create(service);
 };
 
 // Get Service
@@ -74,7 +75,7 @@ const updateService = async (serviceId, serviceData, billerServiceDB) => {
         serviceData.maxAmount
     );
 
-    await billerServiceDB.update(serviceId, serviceData);
+    return await billerServiceDB.update(serviceId, serviceData);
 };
 
 // Update Service Status
@@ -85,7 +86,7 @@ const updateServiceStatus = async (serviceId, status, billerServiceDB) => {
         throw new Error('Invalid service status');
     }
 
-    await billerServiceDB.updateStatus(serviceId, status);
+    return await billerServiceDB.updateStatus(serviceId, status);
 };
 
 module.exports = {

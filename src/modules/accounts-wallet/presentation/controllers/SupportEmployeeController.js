@@ -5,13 +5,14 @@ const supportEmployeeDB = require('../../database/SupportEmployeeDB');
 // Create Support Employee
 const createSupportEmployee = async (req, res) => {
     try {
-        await supportEmployeeUseCases.createSupportEmployee(
+        const employee = await supportEmployeeUseCases.createSupportEmployee(
             req.body,
             supportEmployeeDB
         );
 
         return res.status(201).json({
-            message: 'Support employee created successfully'
+            message: 'Support employee created successfully',
+            data: employee
         });
     } catch (error) {
         return res.status(400).json({
@@ -43,14 +44,15 @@ const getSupportEmployee = async (req, res) => {
 // Update Support Employee
 const updateSupportEmployee = async (req, res) => {
     try {
-        await supportEmployeeUseCases.updateSupportEmployee(
+        const employee = await supportEmployeeUseCases.updateSupportEmployee(
             Number(req.params.employeeId),
             req.body,
             supportEmployeeDB
         );
 
         return res.status(200).json({
-            message: 'Support employee updated successfully'
+            message: 'Support employee updated successfully',
+            data: employee
         });
     } catch (error) {
         return res.status(400).json({

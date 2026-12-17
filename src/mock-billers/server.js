@@ -6,59 +6,71 @@ const PORT = 5001;
 
 app.use(express.json());
 
-// Health check للـ Mock Server
+// Health Check
 app.get('/health', (req, res) => {
-    res.json({
-        success: true,
-        message: 'Mock Biller Server is running'
-    });
+    res.json({ status: 'OK' });
 });
 
-// ElectroCo - Bill Inquiry
+// ElectroCo Bill Inquiry
 app.get('/electroco/bills/:meterNumber', (req, res) => {
     const { meterNumber } = req.params;
 
-    if (meterNumber === '000000') {
-        return res.status(404).json({
-            message: 'Meter not found',
-            errorCode: 'METER_NOT_FOUND'
-        });
-    }
-
     res.json({
-        billReference: `ELEC-${meterNumber}`,
-        amount: 250,
-        customerName: 'Test Customer'
+        meterNumber,
+        amount: 100,
+        status: 'VALID'
     });
 });
 
-// ElectroCo - Payment
-app.post('/electroco/payments', (req, res) => {
+// ElectroCo Payment
+app.post('/electroco/payments', async (req, res) => {
     const { meterNumber, amount, reference } = req.body;
+
+    console.log('\n========== ELECTROCO PAYMENT ==========');
+    console.log({ meterNumber, amount, reference });
 
     if (!meterNumber || !amount || !reference) {
         return res.status(400).json({
             status: 'failed',
-            message: 'Missing payment information',
-            errorCode: 'INVALID_REQUEST'
+            errorCode: 'MISSING_REQUIRED_FIELDS',
+            message: 'Missing required fields'
         });
     }
 
+    // Invalid meter number
     if (meterNumber === '000000') {
         return res.status(400).json({
             status: 'failed',
-            message: 'Payment rejected',
-            errorCode: 'PAYMENT_REJECTED'
+            errorCode: 'INVALID_METER_NUMBER',
+            message: 'Payment rejected: Invalid meter number'
         });
     }
 
-    res.json({
+    // Simulate payment rejection
+    if (meterNumber === '111111') {
+        console.log('Payment rejected: INSUFFICIENT_FUNDS');
+
+        return res.status(400).json({
+            status: 'failed',
+            errorCode: 'INSUFFICIENT_FUNDS',
+            message: 'Payment rejected: Customer account has insufficient funds.',
+            transactionId: null
+        });
+    }
+
+    // Simulate ElectroCo taking 12 seconds to respond
+    console.log('Processing payment...');
+
+    await new Promise(resolve => setTimeout(resolve, 12000));
+
+    return res.json({
         status: 'success',
         transactionId: `ELEC-TXN-${reference}`,
         message: 'Payment completed successfully'
     });
 });
 
+// Start Server
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Mock Biller Server running on port ${PORT}`);
+    console.log(`Mock Billers running on port ${PORT}`);
 });

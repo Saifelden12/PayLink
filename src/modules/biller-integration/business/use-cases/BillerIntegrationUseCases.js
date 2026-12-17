@@ -1,6 +1,5 @@
 
 class BillerIntegrationUseCases {
-
     constructor({
         electroCoAdapter,
         aquaCoAdapter,
@@ -9,10 +8,10 @@ class BillerIntegrationUseCases {
         paymentUseCases
     }) {
         this.adapters = {
-            'ElectroCo': electroCoAdapter,
-            'AquaCo': aquaCoAdapter,
-            'TopUpNet': topUpNetAdapter,
-            'NetCo': netCoAdapter
+            ElectroCo: electroCoAdapter,
+            AquaCo: aquaCoAdapter,
+            TopUpNet: topUpNetAdapter,
+            NetCo: netCoAdapter
         };
 
         this.paymentUseCases = paymentUseCases;
@@ -28,21 +27,21 @@ class BillerIntegrationUseCases {
         }
     }
 
-
     // Get Adapter By Biller Name
     getAdapterByBillerName(billerName) {
         const adapter = this.adapters[billerName];
 
         if (!adapter) {
-            throw new Error(`Unsupported Biller: ${billerName}`);
+            throw new Error(`No adapter found for biller: ${billerName}`);
         }
 
         return adapter;
     }
 
-
-    // Get Payment With Biller Information
+    // Get Payment With Biller
     async getPaymentBiller(paymentId) {
+        console.log(`[BILLER INTEGRATION] Getting payment ${paymentId}`);
+
         if (!paymentId) {
             throw new Error('Payment ID is required');
         }
@@ -50,66 +49,113 @@ class BillerIntegrationUseCases {
         const payment =
             await this.paymentUseCases.getPaymentWithBiller(paymentId);
 
+        if (!payment) {
+            throw new Error('Payment not found');
+        }
+
         if (payment.type !== 'BILL_PAYMENT') {
-            throw new Error(
-                'Only BILL_PAYMENT transactions can be sent to billers'
-            );
+            throw new Error('Only bill payments are supported');
         }
 
         if (!payment.billerName) {
-            throw new Error('Biller information not found');
+            throw new Error('Biller name not found for this payment');
         }
+
+        console.log('[BILLER INTEGRATION] Payment found:', {
+            paymentId: payment.paymentId,
+            billerName: payment.billerName,
+            status: payment.status
+        });
 
         return payment;
     }
 
+    // Inquire Bill
+    async inquireBill(billerName, inquiryData) {
+        console.log(`[BILLER INTEGRATION] Inquiring bill from ${billerName}`);
 
-    // 1. Inquire Bill
-async inquireBill(billerName, inputData) {
-    const adapter = this.getAdapterByBillerName(billerName);
+        const adapter = this.getAdapterByBillerName(billerName);
 
-    if (billerName === 'ElectroCo') {
-        return await adapter.inquireBill(inputData.meterNumber);
+        return await adapter.inquireBill(inquiryData);
     }
 
-    return await adapter.inquireBill(inputData);
-}
-
-
-    // 2. Send Payment
+    // Send Payment
     async sendPayment(paymentId, paymentData) {
+        console.log('========== BILLER PAYMENT STARTED ==========');
+        console.log('[BILLER INTEGRATION] Payment ID:', paymentId);
 
+        // 1. Get payment and biller information
         const payment = await this.getPaymentBiller(paymentId);
 
+        console.log('[BILLER INTEGRATION] Current payment status:', payment.status);
+
+        // 2. Validate payment status
         if (payment.status !== 'FundsHeld') {
-            throw new Error('Payment must have held funds before sending');
+            throw new Error(
+                `Payment must be FundsHeld before sending. Current status: ${payment.status}`
+            );
         }
 
-        const adapter = this.getAdapterByBillerName(
-            payment.billerName
-        );
+        // 3. Get correct adapter
+        const adapter = this.getAdapterByBillerName(payment.billerName);
 
-        // Move Payment To SentToBiller
+        console.log('[BILLER INTEGRATION] Adapter selected:', payment.billerName);
+
+        // 4. Move payment to SentToBiller before calling adapter
         await this.paymentUseCases.transitionPayment(
             payment.paymentId,
             'sendToBiller'
         );
 
-        // Send Payment To External Biller
-        const result = await adapter.sendPayment({
-            ...paymentData,
-            paymentId: payment.paymentId
-        });
+        console.log('[BILLER INTEGRATION] Payment moved to SentToBiller');
 
-        // Handle Response
+        // 5. Send payment to biller
+        let result;
+
+        try {
+            result = await adapter.sendPayment({
+                ...paymentData,
+                paymentId: payment.paymentId
+            });
+
+            console.log('[BILLER INTEGRATION] Adapter result:', result);
+
+        } catch (error) {
+            console.error('[BILLER INTEGRATION] Adapter error:', error.message);
+
+            // An unexpected communication error means the result is unknown.
+            await this.paymentUseCases.transitionPayment(
+                payment.paymentId,
+                'markUnknown'
+            );
+
+            return {
+                success: false,
+                status: 'UNKNOWN',
+                paymentReference: payment.paymentId,
+                billerReference: null,
+                message: 'Biller response is unknown',
+                errorCode: 'COMMUNICATION_ERROR'
+            };
+        }
+
+        // 6. Handle successful payment
         if (result.status === 'SUCCESS') {
+            console.log('[BILLER INTEGRATION] Payment confirmed SUCCESS');
 
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
                 'complete'
             );
 
-        } else if (result.status === 'FAILED') {
+            console.log('[BILLER INTEGRATION] Payment completed');
+
+            return result;
+        }
+
+        // 7. Handle failed payment
+        if (result.status === 'FAILED') {
+            console.log('[BILLER INTEGRATION] Payment rejected by biller');
 
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
@@ -121,41 +167,57 @@ async inquireBill(billerName, inputData) {
                 'refund'
             );
 
-        } else if (result.status === 'UNKNOWN') {
+            console.log('[BILLER INTEGRATION] Payment refunded');
+
+            return result;
+        }
+
+        // 8. Handle unknown payment result (timeout)
+        if (result.status === 'UNKNOWN') {
+            console.log('[BILLER INTEGRATION] Payment result UNKNOWN');
 
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
                 'markUnknown'
             );
+
+            console.log(
+                '[BILLER INTEGRATION] Payment marked as UNKNOWN. Funds remain held.'
+            );
+
+            return result;
         }
 
-        // PENDING: Wait For Callback
-        // READY: Used For Batch Processing
+        // 9. Handle unexpected adapter response
+        console.error(
+            '[BILLER INTEGRATION] Unexpected adapter status:',
+            result.status
+        );
 
-        return result;
+        await this.paymentUseCases.transitionPayment(
+            payment.paymentId,
+            'markUnknown'
+        );
+
+        return {
+            success: false,
+            status: 'UNKNOWN',
+            paymentReference: payment.paymentId,
+            billerReference: null,
+            message: 'Unexpected response from biller',
+            errorCode: 'UNEXPECTED_BILLER_RESPONSE'
+        };
     }
 
-
-    // 3. Retry Unknown Payment
-    async retryPayment(paymentId, paymentData, attemptNumber) {
-
+    // Retry Payment
+    async retryPayment(paymentId, paymentData) {
         const payment = await this.getPaymentBiller(paymentId);
 
         if (payment.status !== 'Unknown') {
             throw new Error('Only Unknown payments can be retried');
         }
 
-        if (
-            !Number.isInteger(attemptNumber) ||
-            attemptNumber < 1 ||
-            attemptNumber > 3
-        ) {
-            throw new Error('Retry attempt must be between 1 and 3');
-        }
-
-        const adapter = this.getAdapterByBillerName(
-            payment.billerName
-        );
+        const adapter = this.getAdapterByBillerName(payment.billerName);
 
         const result = await adapter.sendPayment({
             ...paymentData,
@@ -163,14 +225,11 @@ async inquireBill(billerName, inputData) {
         });
 
         if (result.status === 'SUCCESS') {
-
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
                 'complete'
             );
-
         } else if (result.status === 'FAILED') {
-
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
                 'fail'
@@ -185,120 +244,64 @@ async inquireBill(billerName, inputData) {
         return result;
     }
 
+    // Handle Biller Callback
+    async handleCallback(paymentId, callbackData) {
+        const payment = await this.getPaymentBiller(paymentId);
 
-    // 4. Handle Biller Callback
-    async handleCallback(billerName, callbackData) {
+        if (payment.status !== 'Unknown') {
+            throw new Error('Callback is only accepted for Unknown payments');
+        }
 
+        if (callbackData.status === 'SUCCESS') {
+            await this.paymentUseCases.transitionPayment(
+                payment.paymentId,
+                'complete'
+            );
+        } else if (callbackData.status === 'FAILED') {
+            await this.paymentUseCases.transitionPayment(
+                payment.paymentId,
+                'fail'
+            );
+
+            await this.paymentUseCases.transitionPayment(
+                payment.paymentId,
+                'refund'
+            );
+        } else {
+            throw new Error('Invalid callback status');
+        }
+
+        return {
+            success: true,
+            paymentId: payment.paymentId,
+            status: callbackData.status
+        };
+    }
+
+    // Create Batch File
+    async createBatchFile(billerName, payments) {
         const adapter = this.getAdapterByBillerName(billerName);
 
-        if (!callbackData || !callbackData.reference) {
-            throw new Error('Callback payment reference is required');
-        }
-
-        const result = await adapter.handleCallback(callbackData);
-
-        const payment = await this.getPaymentBiller(
-            callbackData.reference
-        );
-
-        if (payment.billerName !== billerName) {
-            throw new Error('Callback biller does not match payment biller');
-        }
-
-        if (
-            payment.status !== 'SentToBiller' &&
-            payment.status !== 'Unknown'
-        ) {
-            throw new Error('Payment cannot receive callback in its current state');
-        }
-
-        if (result.status === 'SUCCESS') {
-
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'complete'
-            );
-
-        } else if (result.status === 'FAILED') {
-
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'fail'
-            );
-
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'refund'
+        if (typeof adapter.createBatchFile !== 'function') {
+            throw new Error(
+                `Batch file creation is not supported by ${billerName}`
             );
         }
 
-        return result;
+        return await adapter.createBatchFile(payments);
     }
 
+    // Process Batch Result
+    async processBatchResult(billerName, batchResult) {
+        const adapter = this.getAdapterByBillerName(billerName);
 
-    // 5. Create NetCo Batch File
-    async createBatchFile(payments) {
-
-        const adapter = this.getAdapterByBillerName('NetCo');
-
-        if (!Array.isArray(payments) || payments.length === 0) {
-            throw new Error('Payments list is required');
-        }
-
-        return await adapter.createBatch(payments);
-    }
-
-
-    // 6. Process NetCo Batch Results
-    async processBatchResult(resultData) {
-
-        const adapter = this.getAdapterByBillerName('NetCo');
-
-        const results = await adapter.processBatchResult(resultData);
-
-        for (const result of results) {
-
-            if (!result.paymentReference) {
-                continue;
-            }
-
-            const payment = await this.getPaymentBiller(
-                result.paymentReference
+        if (typeof adapter.processBatchResult !== 'function') {
+            throw new Error(
+                `Batch result processing is not supported by ${billerName}`
             );
-
-            if (payment.billerName !== 'NetCo') {
-                throw new Error('Payment does not belong to NetCo');
-            }
-
-            if (
-                payment.status !== 'SentToBiller' &&
-                payment.status !== 'Unknown'
-            ) {
-                continue;
-            }
-
-            if (result.status === 'SUCCESS') {
-
-                await this.paymentUseCases.transitionPayment(
-                    payment.paymentId,
-                    'complete'
-                );
-
-            } else if (result.status === 'FAILED') {
-
-                await this.paymentUseCases.transitionPayment(
-                    payment.paymentId,
-                    'fail'
-                );
-
-                await this.paymentUseCases.transitionPayment(
-                    payment.paymentId,
-                    'refund'
-                );
-            }
         }
 
-        return results;
+        return await adapter.processBatchResult(batchResult);
     }
 }
 

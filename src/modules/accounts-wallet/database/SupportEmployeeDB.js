@@ -3,12 +3,15 @@ const { sql, pool } = require('../../../config/database');
 
 // Create Support Employee
 const create = async (employee) => {
-    await pool.request()
+    const result = await pool.request()
         .input('name', sql.VarChar(100), employee.name)
         .query(`
             INSERT INTO SupportEmployee (name)
+            OUTPUT INSERTED.*
             VALUES (@name);
         `);
+
+    return result.recordset[0] || null;
 };
 
 
@@ -28,14 +31,17 @@ const getById = async (employeeId) => {
 
 // Update Support Employee
 const update = async (employeeId, employeeData) => {
-    await pool.request()
+    const result = await pool.request()
         .input('employeeId', sql.Int, employeeId)
         .input('name', sql.VarChar(100), employeeData.name)
         .query(`
             UPDATE SupportEmployee
             SET name = @name
+            OUTPUT INSERTED.*
             WHERE employeeId = @employeeId;
         `);
+
+    return result.recordset[0] || null;
 };
 
 

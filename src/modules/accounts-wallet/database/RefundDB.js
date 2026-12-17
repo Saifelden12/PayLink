@@ -3,7 +3,7 @@ const { sql, pool } = require('../../../config/database');
 
 // Create Refund
 const create = async (refund) => {
-    await pool.request()
+    const result = await pool.request()
         .input('paymentId', sql.Int, refund.paymentId)
         .input('customerId', sql.Int, refund.customerId)
         .input('employeeId', sql.Int, refund.employeeId)
@@ -19,6 +19,7 @@ const create = async (refund) => {
                 reason,
                 status
             )
+            OUTPUT INSERTED.*
             VALUES (
                 @paymentId,
                 @customerId,
@@ -28,6 +29,8 @@ const create = async (refund) => {
                 @status
             );
         `);
+
+    return result.recordset[0] || null;
 };
 
 
@@ -61,27 +64,33 @@ const getByPaymentId = async (paymentId) => {
 
 // Update Refund Status
 const updateStatus = async (refundId, status) => {
-    await pool.request()
+    const result = await pool.request()
         .input('refundId', sql.Int, refundId)
         .input('status', sql.VarChar(20), status)
         .query(`
             UPDATE Refund
             SET status = @status
+            OUTPUT INSERTED.*
             WHERE refundId = @refundId;
         `);
+
+    return result.recordset[0] || null;
 };
 
 
 // Update Refund Employee
 const updateEmployeeId = async (refundId, employeeId) => {
-    await pool.request()
+    const result = await pool.request()
         .input('refundId', sql.Int, refundId)
         .input('employeeId', sql.Int, employeeId)
         .query(`
             UPDATE Refund
             SET employeeId = @employeeId
+            OUTPUT INSERTED.*
             WHERE refundId = @refundId;
         `);
+
+    return result.recordset[0] || null;
 };
 
 

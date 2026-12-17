@@ -1,8 +1,9 @@
+
 const { sql, pool } = require('../../../config/database.js');
 
 // Create Service
 const create = async (service) => {
-    await pool.request()
+    const result = await pool.request()
         .input('billerId', sql.Int, service.billerId)
         .input('adminId', sql.Int, service.adminId)
         .input('name', sql.VarChar, service.name)
@@ -18,6 +19,7 @@ const create = async (service) => {
                 maxAmount,
                 status
             )
+            OUTPUT INSERTED.*
             VALUES (
                 @billerId,
                 @adminId,
@@ -27,6 +29,8 @@ const create = async (service) => {
                 @status
             )
         `);
+
+    return result.recordset[0] || null;
 };
 
 // Get Service By ID
@@ -68,7 +72,7 @@ const getByBillerId = async (billerId) => {
 
 // Update Service
 const update = async (serviceId, serviceData) => {
-    await pool.request()
+    const result = await pool.request()
         .input('serviceId', sql.Int, serviceId)
         .input('adminId', sql.Int, serviceData.adminId)
         .input('name', sql.VarChar, serviceData.name)
@@ -80,20 +84,26 @@ const update = async (serviceId, serviceData) => {
                 name = @name,
                 minAmount = @minAmount,
                 maxAmount = @maxAmount
+            OUTPUT INSERTED.*
             WHERE serviceId = @serviceId
         `);
+
+    return result.recordset[0] || null;
 };
 
 // Update Service Status
 const updateStatus = async (serviceId, status) => {
-    await pool.request()
+    const result = await pool.request()
         .input('serviceId', sql.Int, serviceId)
         .input('status', sql.VarChar, status)
         .query(`
             UPDATE BillerService
             SET status = @status
+            OUTPUT INSERTED.*
             WHERE serviceId = @serviceId
         `);
+
+    return result.recordset[0] || null;
 };
 
 module.exports = {

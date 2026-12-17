@@ -39,6 +39,15 @@ const initialize = (paymentUseCases) => {
         paymentUseCases
     });
 
+    // Inject Biller Integration Service into Payment Processing
+    paymentUseCases.initializeBillerIntegration({
+        sendPayment: (paymentId, paymentData) =>
+            billerIntegrationUseCases.sendPayment(
+                paymentId,
+                paymentData
+            )
+    });
+
     // Initialize Reconciliation
     reconciliationUseCases = ReconciliationUseCases(
         reconciliationDB,

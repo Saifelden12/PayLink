@@ -1,16 +1,18 @@
+
 const billerUseCases = require('../../business/use-cases/BillerUseCases');
 const billerDB = require('../../database/BillerDB');
 
 // Create Biller
 const createBiller = async (req, res) => {
     try {
-        await billerUseCases.createBiller(req.body, billerDB);
+        const biller = await billerUseCases.createBiller(req.body, billerDB);
 
-        res.status(201).json({
-            message: 'Biller created successfully'
+        return res.status(201).json({
+            message: 'Biller created successfully',
+            data: biller
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -24,11 +26,11 @@ const getBiller = async (req, res) => {
             billerDB
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             data: biller
         });
     } catch (error) {
-        res.status(404).json({
+        return res.status(404).json({
             message: error.message
         });
     }
@@ -39,11 +41,11 @@ const getAllBillers = async (req, res) => {
     try {
         const billers = await billerUseCases.getAllBillers(billerDB);
 
-        res.status(200).json({
+        return res.status(200).json({
             data: billers
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -52,17 +54,18 @@ const getAllBillers = async (req, res) => {
 // Update Biller
 const updateBiller = async (req, res) => {
     try {
-        await billerUseCases.updateBiller(
+        const biller = await billerUseCases.updateBiller(
             req.params.billerId,
             req.body,
             billerDB
         );
 
-        res.status(200).json({
-            message: 'Biller updated successfully'
+        return res.status(200).json({
+            message: 'Biller updated successfully',
+            data: biller
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -71,17 +74,18 @@ const updateBiller = async (req, res) => {
 // Update Biller Status
 const updateBillerStatus = async (req, res) => {
     try {
-        await billerUseCases.updateBillerStatus(
+        const biller = await billerUseCases.updateBillerStatus(
             req.params.billerId,
             req.body.status,
             billerDB
         );
 
-        res.status(200).json({
-            message: 'Biller status updated successfully'
+        return res.status(200).json({
+            message: 'Biller status updated successfully',
+            data: biller
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }

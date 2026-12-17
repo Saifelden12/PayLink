@@ -1,3 +1,4 @@
+
 const ServiceRequiredField = require('../classes/ServiceRequiredField');
 
 // Create Required Field
@@ -16,11 +17,14 @@ const createRequiredField = async (
 
     const field = new ServiceRequiredField(fieldData);
 
-    await serviceRequiredFieldDB.create(field);
+    return await serviceRequiredFieldDB.create(field);
 };
 
 // Get Required Field
-const getRequiredField = async (fieldId, serviceRequiredFieldDB) => {
+const getRequiredField = async (
+    fieldId,
+    serviceRequiredFieldDB
+) => {
     const field = await serviceRequiredFieldDB.getById(fieldId);
 
     if (!field) {
@@ -53,7 +57,10 @@ const updateRequiredField = async (
 ) => {
     await getRequiredField(fieldId, serviceRequiredFieldDB);
 
-    await serviceRequiredFieldDB.update(fieldId, fieldData);
+    return await serviceRequiredFieldDB.update(
+        fieldId,
+        fieldData
+    );
 };
 
 // Delete Required Field
@@ -63,7 +70,7 @@ const deleteRequiredField = async (
 ) => {
     await getRequiredField(fieldId, serviceRequiredFieldDB);
 
-    await serviceRequiredFieldDB.delete(fieldId);
+    return await serviceRequiredFieldDB.delete(fieldId);
 };
 
 module.exports = {

@@ -1,16 +1,7 @@
-const paymentUseCasesFactory = require('../../business/use-cases/paymentUseCases');
 
-const paymentDB = require('../../database/PaymentDB');
-const walletDB = require('../../../accounts-wallet/database/WalletDB');
-const ledgerDB = require('../../../accounts-wallet/database/LedgerEntryDB');
-const customerDB = require('../../../accounts-wallet/database/CustomerDB');
-
-const paymentUseCases = paymentUseCasesFactory(
-    paymentDB,
-    walletDB,
-    ledgerDB,
-    customerDB
-);
+// Import the shared payment use cases instance
+const paymentProcessing = require('../../../payment-processing');
+const paymentUseCases = paymentProcessing.payment;
 
 
 // Create Payment
@@ -118,6 +109,43 @@ const getPaymentsByStatus = async (req, res) => {
 };
 
 
+// Get Payment With Biller
+const getPaymentWithBiller = async (req, res) => {
+    try {
+        const payment = await paymentUseCases.getPaymentWithBiller(
+            Number(req.params.paymentId)
+        );
+
+        return res.status(200).json({
+            data: payment
+        });
+    } catch (error) {
+        return res.status(404).json({
+            message: error.message
+        });
+    }
+};
+
+
+// Get Payments By Biller And Date
+const getPaymentsByBillerAndDate = async (req, res) => {
+    try {
+        const payments = await paymentUseCases.getPaymentsByBillerAndDate(
+            Number(req.params.billerId),
+            req.query.date
+        );
+
+        return res.status(200).json({
+            data: payments
+        });
+    } catch (error) {
+        return res.status(400).json({
+            message: error.message
+        });
+    }
+};
+
+
 // Transition Payment
 const transitionPayment = async (req, res) => {
     try {
@@ -145,5 +173,7 @@ module.exports = {
     getPaymentsByCustomer,
     getPaymentsByWallet,
     getPaymentsByStatus,
+    getPaymentWithBiller,
+    getPaymentsByBillerAndDate,
     transitionPayment
 };

@@ -1,3 +1,4 @@
+
 class ServiceRequiredField {
     constructor({
         fieldId = null,
@@ -6,8 +7,11 @@ class ServiceRequiredField {
         fieldType,
         validationRule = null
     }) {
-        if (!serviceId) {
-            throw new Error('Service ID is required');
+        if (
+            !Number.isInteger(serviceId) ||
+            serviceId <= 0
+        ) {
+            throw new Error('Valid Service ID is required');
         }
 
         if (

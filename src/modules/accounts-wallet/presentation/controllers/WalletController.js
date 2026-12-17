@@ -6,10 +6,14 @@ const paymentProcessing = require('../../../payment-processing');
 // Create Wallet
 const createWallet = async (req, res) => {
     try {
-        await walletUseCases.createWallet(req.body, walletDB);
+        const wallet = await walletUseCases.createWallet(
+            req.body,
+            walletDB
+        );
 
         return res.status(201).json({
-            message: 'Wallet created successfully'
+            message: 'Wallet created successfully',
+            data: wallet
         });
     } catch (error) {
         return res.status(400).json({
@@ -17,6 +21,7 @@ const createWallet = async (req, res) => {
         });
     }
 };
+
 
 // Top-Up Wallet
 const topUpWallet = async (req, res) => {
@@ -38,6 +43,7 @@ const topUpWallet = async (req, res) => {
     }
 };
 
+
 // Get Wallet
 const getWallet = async (req, res) => {
     try {
@@ -46,11 +52,16 @@ const getWallet = async (req, res) => {
             walletDB
         );
 
-        return res.status(200).json({ data: wallet });
+        return res.status(200).json({
+            data: wallet
+        });
     } catch (error) {
-        return res.status(404).json({ message: error.message });
+        return res.status(404).json({
+            message: error.message
+        });
     }
 };
+
 
 // Get Wallet Balance
 const getWalletBalance = async (req, res) => {
@@ -60,24 +71,36 @@ const getWalletBalance = async (req, res) => {
             walletDB
         );
 
-        return res.status(200).json({ data: balance });
+        return res.status(200).json({
+            data: balance
+        });
     } catch (error) {
-        return res.status(404).json({ message: error.message });
+        return res.status(404).json({
+            message: error.message
+        });
     }
 };
+
 
 // Create Wallet Hold
 const createHold = async (req, res) => {
     try {
-        await walletUseCases.createHold(req.body, walletDB);
+        const hold = await walletUseCases.createHold(
+            req.body,
+            walletDB
+        );
 
         return res.status(201).json({
-            message: 'Wallet hold created successfully'
+            message: 'Wallet hold created successfully',
+            data: hold
         });
     } catch (error) {
-        return res.status(400).json({ message: error.message });
+        return res.status(400).json({
+            message: error.message
+        });
     }
 };
+
 
 // Get Wallet Hold
 const getHold = async (req, res) => {
@@ -87,44 +110,57 @@ const getHold = async (req, res) => {
             walletDB
         );
 
-        return res.status(200).json({ data: hold });
+        return res.status(200).json({
+            data: hold
+        });
     } catch (error) {
-        return res.status(404).json({ message: error.message });
+        return res.status(404).json({
+            message: error.message
+        });
     }
 };
+
 
 // Release Wallet Hold
 const releaseHold = async (req, res) => {
     try {
-        await walletUseCases.releaseHold(
+        const hold = await walletUseCases.releaseHold(
             Number(req.params.holdId),
             walletDB
         );
 
         return res.status(200).json({
-            message: 'Wallet hold released successfully'
+            message: 'Wallet hold released successfully',
+            data: hold
         });
     } catch (error) {
-        return res.status(400).json({ message: error.message });
+        return res.status(400).json({
+            message: error.message
+        });
     }
 };
+
 
 // Update Wallet Hold Status
 const updateHoldStatus = async (req, res) => {
     try {
-        await walletUseCases.updateHoldStatus(
+        const hold = await walletUseCases.updateHoldStatus(
             Number(req.params.holdId),
             req.body.status,
             walletDB
         );
 
         return res.status(200).json({
-            message: 'Wallet hold status updated successfully'
+            message: 'Wallet hold status updated successfully',
+            data: hold
         });
     } catch (error) {
-        return res.status(400).json({ message: error.message });
+        return res.status(400).json({
+            message: error.message
+        });
     }
 };
+
 
 module.exports = {
     createWallet,

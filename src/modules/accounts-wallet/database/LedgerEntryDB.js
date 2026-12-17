@@ -3,7 +3,7 @@ const { sql, pool } = require('../../../config/database');
 
 // Create Ledger Entry
 const create = async (entry) => {
- await pool.request()
+    const result = await pool.request()
         .input('walletId', sql.Int, entry.walletId)
         .input('paymentId', sql.Int, entry.paymentId)
         .input('amount', sql.Decimal(18, 2), entry.amount)
@@ -17,6 +17,7 @@ const create = async (entry) => {
                 type,
                 date
             )
+            OUTPUT INSERTED.*
             VALUES (
                 @walletId,
                 @paymentId,
@@ -26,6 +27,7 @@ const create = async (entry) => {
             );
         `);
 
+    return result.recordset[0] || null;
 };
 
 

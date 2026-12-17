@@ -2,12 +2,12 @@
 const BillerAdapter = require('./BillerAdapter');
 
 class ElectroCoAdapter extends BillerAdapter {
-    constructor(baseURL, apiKey) {
-        super();
+constructor(baseURL, apiKey) {
+    super();
 
-        this.baseURL = baseURL;
-        this.apiKey = apiKey;
-    }
+    this.baseURL = baseURL || 'http://localhost:5001/electroco';
+    this.apiKey = apiKey || 'mock-key';
+}
 
     async inquireBill(meterNumber) {
         try {
@@ -19,7 +19,7 @@ class ElectroCoAdapter extends BillerAdapter {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${this.apiKey}`
                     },
-                    signal: AbortSignal.timeout(1000)
+                    signal: AbortSignal.timeout(12000)
                 }
             );
 
@@ -81,7 +81,7 @@ class ElectroCoAdapter extends BillerAdapter {
                         amount: paymentData.amount,
                         reference: paymentData.paymentId
                     }),
-                    signal: AbortSignal.timeout(1000)
+                    signal: AbortSignal.timeout(12000)
                 }
             );
 

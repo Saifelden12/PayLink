@@ -20,7 +20,17 @@ class BillerAdapterFactory {
             throw new Error(`Unsupported Biller: ${billerName}`);
         }
 
-        return new Adapter();
+        const envPrefix = {
+            ElectroCo: 'ELECTROCO',
+            AquaCo: 'AQUACO',
+            TopUpNet: 'TOPUPNET',
+            NetCo: 'NETCO'
+        }[billerName];
+
+        const baseURL = process.env[`${envPrefix}_BASE_URL`];
+        const apiKey = process.env[`${envPrefix}_API_KEY`];
+
+        return new Adapter(baseURL, apiKey);
     }
 }
 

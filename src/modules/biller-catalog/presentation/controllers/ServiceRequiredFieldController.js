@@ -1,3 +1,4 @@
+
 const serviceRequiredFieldUseCases = require('../../business/use-cases/ServiceRequiredFieldUseCases');
 const serviceRequiredFieldDB = require('../../database/ServiceRequiredFieldDB');
 const billerServiceDB = require('../../database/BillerServiceDB');
@@ -5,17 +6,18 @@ const billerServiceDB = require('../../database/BillerServiceDB');
 // Create Required Field
 const createRequiredField = async (req, res) => {
     try {
-        await serviceRequiredFieldUseCases.createRequiredField(
+        const field = await serviceRequiredFieldUseCases.createRequiredField(
             req.body,
             serviceRequiredFieldDB,
             billerServiceDB
         );
 
-        res.status(201).json({
-            message: 'Required field created successfully'
+        return res.status(201).json({
+            message: 'Required field created successfully',
+            data: field
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -29,11 +31,11 @@ const getRequiredField = async (req, res) => {
             serviceRequiredFieldDB
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             data: field
         });
     } catch (error) {
-        res.status(404).json({
+        return res.status(404).json({
             message: error.message
         });
     }
@@ -48,11 +50,11 @@ const getRequiredFieldsByService = async (req, res) => {
             billerServiceDB
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             data: fields
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -61,17 +63,18 @@ const getRequiredFieldsByService = async (req, res) => {
 // Update Required Field
 const updateRequiredField = async (req, res) => {
     try {
-        await serviceRequiredFieldUseCases.updateRequiredField(
+        const field = await serviceRequiredFieldUseCases.updateRequiredField(
             req.params.fieldId,
             req.body,
             serviceRequiredFieldDB
         );
 
-        res.status(200).json({
-            message: 'Required field updated successfully'
+        return res.status(200).json({
+            message: 'Required field updated successfully',
+            data: field
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }
@@ -80,16 +83,17 @@ const updateRequiredField = async (req, res) => {
 // Delete Required Field
 const deleteRequiredField = async (req, res) => {
     try {
-        await serviceRequiredFieldUseCases.deleteRequiredField(
+        const deleted = await serviceRequiredFieldUseCases.deleteRequiredField(
             req.params.fieldId,
             serviceRequiredFieldDB
         );
 
-        res.status(200).json({
-            message: 'Required field deleted successfully'
+        return res.status(200).json({
+            message: 'Required field deleted successfully',
+            data: { deleted }
         });
     } catch (error) {
-        res.status(400).json({
+        return res.status(400).json({
             message: error.message
         });
     }

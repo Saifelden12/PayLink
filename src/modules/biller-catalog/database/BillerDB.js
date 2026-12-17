@@ -1,16 +1,21 @@
+
 const { sql, pool } = require('../../../config/database.js');
 
 // Create Biller
 const create = async (biller) => {
-    await pool.request()
+    const result = await pool.request()
         .input('adminId', sql.Int, biller.adminId)
         .input('name', sql.VarChar, biller.name)
         .input('status', sql.VarChar, biller.status)
         .query(`
             INSERT INTO Biller (adminId, name, status)
+            OUTPUT INSERTED.*
             VALUES (@adminId, @name, @status)
         `);
+
+    return result.recordset[0] || null;
 };
+
 // Get Biller By ID
 const getById = async (billerId) => {
     const result = await pool.request()
@@ -37,7 +42,7 @@ const getAll = async () => {
 
 // Update Biller
 const update = async (billerId, billerData) => {
-    await pool.request()
+    const result = await pool.request()
         .input('billerId', sql.Int, billerId)
         .input('adminId', sql.Int, billerData.adminId)
         .input('name', sql.VarChar, billerData.name)
@@ -45,20 +50,26 @@ const update = async (billerId, billerData) => {
             UPDATE Biller
             SET adminId = @adminId,
                 name = @name
+            OUTPUT INSERTED.*
             WHERE billerId = @billerId
         `);
+
+    return result.recordset[0] || null;
 };
 
 // Update Biller Status
 const updateStatus = async (billerId, status) => {
-    await pool.request()
+    const result = await pool.request()
         .input('billerId', sql.Int, billerId)
         .input('status', sql.VarChar, status)
         .query(`
             UPDATE Biller
             SET status = @status
+            OUTPUT INSERTED.*
             WHERE billerId = @billerId
         `);
+
+    return result.recordset[0] || null;
 };
 
 module.exports = {

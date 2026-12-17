@@ -1,10 +1,11 @@
+
 const Biller = require('../classes/Biller');
 
 // Create Biller
 const createBiller = async (billerData, billerDB) => {
     const biller = new Biller(billerData);
 
-    await billerDB.create(biller);
+    return await billerDB.create(biller);
 };
 
 // Get Biller
@@ -27,7 +28,7 @@ const getAllBillers = async (billerDB) => {
 const updateBiller = async (billerId, billerData, billerDB) => {
     await getBiller(billerId, billerDB);
 
-    await billerDB.update(billerId, billerData);
+    return await billerDB.update(billerId, billerData);
 };
 
 // Update Biller Status
@@ -38,7 +39,7 @@ const updateBillerStatus = async (billerId, status, billerDB) => {
         throw new Error('Invalid biller status');
     }
 
-    await billerDB.updateStatus(billerId, status);
+    return await billerDB.updateStatus(billerId, status);
 };
 
 module.exports = {

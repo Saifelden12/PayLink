@@ -1,21 +1,22 @@
-
 const refundUseCases = require('../../business/use-cases/refundUseCases');
 const refundDB = require('../../database/RefundDB');
-const paymentDB = require('../../../payment-processing/database/PaymentDB');
+const paymentProcessing = require('../../../payment-processing');
 const walletDB = require('../../database/WalletDB');
 const ledgerEntryDB = require('../../database/LedgerEntryDB');
+
 
 // Create Refund
 const createRefund = async (req, res) => {
     try {
-        await refundUseCases.createRefund(
+        const refund = await refundUseCases.createRefund(
             req.body,
             refundDB,
-            paymentDB
+            paymentProcessing.payment
         );
 
         return res.status(201).json({
-            message: 'Refund created successfully'
+            message: 'Refund created successfully',
+            data: refund
         });
     } catch (error) {
         return res.status(400).json({
@@ -28,16 +29,17 @@ const createRefund = async (req, res) => {
 // Complete Refund
 const refundComplete = async (req, res) => {
     try {
-        await refundUseCases.refundComplete(
+        const refund = await refundUseCases.refundComplete(
             Number(req.params.refundId),
             refundDB,
-            paymentDB,
+            paymentProcessing.payment,
             walletDB,
             ledgerEntryDB
         );
 
         return res.status(200).json({
-            message: 'Refund completed successfully'
+            message: 'Refund completed successfully',
+            data: refund
         });
     } catch (error) {
         return res.status(400).json({
@@ -50,13 +52,14 @@ const refundComplete = async (req, res) => {
 // Fail Refund
 const refundFail = async (req, res) => {
     try {
-        await refundUseCases.refundFail(
+        const refund = await refundUseCases.refundFail(
             Number(req.params.refundId),
             refundDB
         );
 
         return res.status(200).json({
-            message: 'Refund marked as failed successfully'
+            message: 'Refund marked as failed successfully',
+            data: refund
         });
     } catch (error) {
         return res.status(400).json({
@@ -85,7 +88,7 @@ const getRefund = async (req, res) => {
 };
 
 
-// Get Refunds by Payment
+// Get Refunds By Payment
 const getRefundsByPayment = async (req, res) => {
     try {
         const refunds = await refundUseCases.getRefundsByPayment(
@@ -107,14 +110,15 @@ const getRefundsByPayment = async (req, res) => {
 // Update Refund Employee
 const updateRefundEmployee = async (req, res) => {
     try {
-        await refundUseCases.updateRefundEmployee(
+        const refund = await refundUseCases.updateRefundEmployee(
             Number(req.params.refundId),
             req.body.employeeId,
             refundDB
         );
 
         return res.status(200).json({
-            message: 'Refund employee updated successfully'
+            message: 'Refund employee updated successfully',
+            data: refund
         });
     } catch (error) {
         return res.status(400).json({

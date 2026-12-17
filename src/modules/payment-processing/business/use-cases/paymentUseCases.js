@@ -1,3 +1,4 @@
+
 const feesCommissions = require('../../../fees-commissions');
 const Payment = require('../classes/Payment');
 const accountsWallet = require('../../../accounts-wallet/index.js');
@@ -11,21 +12,30 @@ const paymentUseCases = (paymentDB) => {
 
     const fraudChecks = fraudCheckUseCases(paymentDB);
 
+    let billerIntegrationService = null;
+
+    const initializeBillerIntegration = (service) => {
+        billerIntegrationService = service;
+    };
+
     // Send Payment Notifications
-    const sendPaymentNotifications = async (payment, templateName) => {
+    const sendPaymentNotifications = async (
+        payment,
+        templateName,
+        reason
+    ) => {
         try {
             const results =
                 await notifications.notification.sendPaymentNotifications(
                     payment,
-                    templateName
+                    templateName,
+                    undefined,
+                    reason
                 );
 
             for (const result of results) {
                 if (result.status === 'rejected') {
-                    console.error(
-                        'Notification failed:',
-                        result.reason
-                    );
+                    console.error('Notification failed:', result.reason);
                 }
 
                 if (
@@ -39,15 +49,13 @@ const paymentUseCases = (paymentDB) => {
                 }
             }
         } catch (error) {
-            console.error(
-                'Payment notifications failed:',
-                error.message
-            );
+            console.error('Payment notifications failed:', error.message);
         }
     };
 
     // Create Payment
     const createPayment = async (paymentData) => {
+
         const existingPayment =
             await paymentDB.getByIdempotencyKey(
                 paymentData.idempotencyKey
@@ -57,9 +65,12 @@ const paymentUseCases = (paymentDB) => {
             return existingPayment;
         }
 
-        const fee = feesCommissions.calculateFee(
-            paymentData.amount
-        );
+        const fee = paymentData.serviceId == null
+            ? 0
+            : await feesCommissions.fee.calculateFee(
+                paymentData.serviceId,
+                paymentData.amount
+            );
 
         const payment = new Payment({
             ...paymentData,
@@ -76,7 +87,37 @@ const paymentUseCases = (paymentDB) => {
             throw new Error('Payment rejected by fraud checks');
         }
 
-        return await paymentDB.create(payment);
+        const createdPayment = await paymentDB.create(payment);
+
+        // TOP_UP waits for external deposit confirmation
+        if (createdPayment.type === 'TOP_UP') {
+            return createdPayment;
+        }
+
+        // BILL_PAYMENT: Hold Funds
+        const heldPayment = await transitionPayment(
+            createdPayment.paymentId,
+            'holdFunds'
+        );
+
+        if (heldPayment.status !== 'FundsHeld') {
+            return heldPayment;
+        }
+
+        if (!billerIntegrationService) {
+            throw new Error(
+                'Biller Integration service is not initialized'
+            );
+        }
+
+        await billerIntegrationService.sendPayment(
+            createdPayment.paymentId,
+            paymentData
+        );
+
+        return await paymentDB.getById(
+            createdPayment.paymentId
+        );
     };
 
     // Get Payment
@@ -115,19 +156,20 @@ const paymentUseCases = (paymentDB) => {
         const hold =
             await walletUseCases.getHoldByPaymentId(paymentId);
 
-        if (!hold) {
-            throw new Error('Payment wallet hold not found');
-        }
-
-        if (hold.status !== 'ACTIVE') {
-            throw new Error('Payment wallet hold is not active');
+        if (!hold || hold.status !== 'ACTIVE') {
+            throw new Error('Active payment wallet hold not found');
         }
 
         return hold;
     };
 
     // Transition Payment
-    const transitionPayment = async (paymentId, action) => {
+    const transitionPayment = async (
+        paymentId,
+        action,
+        failureReason
+    ) => {
+
         const paymentData = await paymentDB.getById(paymentId);
 
         if (!paymentData) {
@@ -141,6 +183,7 @@ const paymentUseCases = (paymentDB) => {
             'reject',
             'sendToBiller',
             'complete',
+            'confirmTopUp',
             'fail',
             'markUnknown',
             'refund'
@@ -150,8 +193,13 @@ const paymentUseCases = (paymentDB) => {
             throw new Error('Invalid payment action');
         }
 
-        // Hold Funds
+        // Hold Funds - BILL_PAYMENT only
         if (action === 'holdFunds') {
+
+            if (payment.type !== 'BILL_PAYMENT') {
+                throw new Error('Only BILL_PAYMENT can hold funds');
+            }
+
             const balance =
                 await walletUseCases.getWalletBalance(
                     payment.walletId
@@ -180,66 +228,31 @@ const paymentUseCases = (paymentDB) => {
             );
         }
 
-        // Complete Payment
-        if (action === 'complete') {
-            payment.complete();
+        // Confirm External TOP_UP Deposit
+        if (action === 'confirmTopUp') {
 
-            const hold =
-                await getActivePaymentHold(paymentId);
-
-            const commissionAmount =
-                feesCommissions.calculateCommission(
-                    payment.amount
-                );
-
-            const agent =
-                await accountsWallet.agent.getAgent(
-                    payment.agentId
-                );
-
-            const agentWallet =
-                await walletUseCases.getWalletByUserId(
-                    agent.userId
-                );
-
-            const existingCommission =
-                await paymentDB.getCommissionByPaymentId(
-                    paymentId
-                );
-
-            if (!existingCommission) {
-                await paymentDB.createCommission({
-                    paymentId: payment.paymentId,
-                    agentId: payment.agentId,
-                    amount: commissionAmount
-                });
-
-                // Debit Customer Wallet
-                await ledgerUseCases.createLedgerEntry({
-                    walletId: payment.walletId,
-                    paymentId: payment.paymentId,
-                    amount: payment.totalAmount,
-                    type: 'DEBIT'
-                });
-
-                // Credit Agent Wallet
-                await ledgerUseCases.createLedgerEntry({
-                    walletId: agentWallet.walletId,
-                    paymentId: payment.paymentId,
-                    amount: commissionAmount,
-                    type: 'CREDIT'
-                });
+            if (payment.type !== 'TOP_UP') {
+                throw new Error('Only TOP_UP payments can be confirmed');
             }
 
-            await walletUseCases.releaseHold(hold.holdId);
+            if (payment.status !== 'Initiated') {
+                throw new Error('TOP_UP payment is not awaiting confirmation');
+            }
 
-            const updatedPayment =
-                await paymentDB.updateStatus(
-                    paymentId,
-                    payment.status
-                );
+            payment.complete();
 
-            // Send Completed Payment Notifications
+            await ledgerUseCases.createLedgerEntry({
+                walletId: payment.walletId,
+                paymentId: payment.paymentId,
+                amount: payment.amount,
+                type: 'CREDIT'
+            });
+
+            const updatedPayment = await paymentDB.updateStatus(
+                paymentId,
+                payment.status
+            );
+
             await sendPaymentNotifications(
                 payment,
                 'PAYMENT_COMPLETED'
@@ -248,22 +261,101 @@ const paymentUseCases = (paymentDB) => {
             return updatedPayment;
         }
 
-        // Refund Payment
-        if (action === 'refund') {
-            payment.refund();
+        // Complete BILL_PAYMENT
+        if (action === 'complete') {
 
-            const hold =
-                await getActivePaymentHold(paymentId);
+            if (payment.type !== 'BILL_PAYMENT') {
+                throw new Error(
+                    'Use confirmTopUp for TOP_UP payments'
+                );
+            }
+
+            if (payment.status !== 'SentToBiller' &&
+                payment.status !== 'Unknown') {
+                throw new Error('Payment cannot be completed in its current state');
+            }
+
+            const hold = await getActivePaymentHold(paymentId);
+
+            await ledgerUseCases.createLedgerEntry({
+                walletId: payment.walletId,
+                paymentId: payment.paymentId,
+                amount: payment.totalAmount,
+                type: 'DEBIT'
+            });
+
+            if (payment.agentId != null) {
+
+                const existingCommission =
+                    await paymentDB.getCommissionByPaymentId(paymentId);
+
+                if (!existingCommission) {
+
+                    const commissionAmount =
+                        feesCommissions.commission.calculateCommission(
+                            payment.amount
+                        );
+
+                    const agent =
+                        await accountsWallet.agent.getAgent(
+                            payment.agentId
+                        );
+
+                    const agentWallet =
+                        await walletUseCases.getWalletByUserId(
+                            agent.userId
+                        );
+
+                    await paymentDB.createCommission({
+                        paymentId: payment.paymentId,
+                        agentId: payment.agentId,
+                        amount: commissionAmount
+                    });
+
+                    await ledgerUseCases.createLedgerEntry({
+                        walletId: agentWallet.walletId,
+                        paymentId: payment.paymentId,
+                        amount: commissionAmount,
+                        type: 'CREDIT'
+                    });
+                }
+            }
+
+            payment.complete();
 
             await walletUseCases.releaseHold(hold.holdId);
 
-            const updatedPayment =
-                await paymentDB.updateStatus(
-                    paymentId,
-                    payment.status
-                );
+            const updatedPayment = await paymentDB.updateStatus(
+                paymentId,
+                payment.status
+            );
 
-            // Send Refunded Payment Notifications
+            await sendPaymentNotifications(
+                payment,
+                'PAYMENT_COMPLETED'
+            );
+
+            return updatedPayment;
+        }
+
+        // Refund BILL_PAYMENT
+        if (action === 'refund') {
+
+            if (payment.type !== 'BILL_PAYMENT') {
+                throw new Error('Only BILL_PAYMENT can be refunded here');
+            }
+
+            payment.refund();
+
+            const hold = await getActivePaymentHold(paymentId);
+
+            await walletUseCases.releaseHold(hold.holdId);
+
+            const updatedPayment = await paymentDB.updateStatus(
+                paymentId,
+                payment.status
+            );
+
             await sendPaymentNotifications(
                 payment,
                 'PAYMENT_REFUNDED'
@@ -272,20 +364,26 @@ const paymentUseCases = (paymentDB) => {
             return updatedPayment;
         }
 
-        // Other Actions
+        // Other State Transitions
         payment[action]();
 
-        const updatedPayment =
-            await paymentDB.updateStatus(
-                paymentId,
-                payment.status
-            );
+        const updatedPayment = await paymentDB.updateStatus(
+            paymentId,
+            payment.status
+        );
 
-        // Send Failed Payment Notifications
         if (action === 'fail') {
             await sendPaymentNotifications(
                 payment,
-                'PAYMENT_FAILED'
+                'PAYMENT_FAILED',
+                failureReason
+            );
+        }
+
+        if (action === 'markUnknown') {
+            await sendPaymentNotifications(
+                payment,
+                'PAYMENT_PROCESSING'
             );
         }
 
@@ -294,15 +392,13 @@ const paymentUseCases = (paymentDB) => {
 
     // Get Payment With Biller
     const getPaymentWithBiller = async (paymentId) => {
-        const payment = await getPayment(paymentId);
+        const payment = await paymentDB.getPaymentWithBiller(paymentId);
 
-        const biller =
-            await paymentDB.getBillerByPaymentId(paymentId);
+        if (!payment) {
+            throw new Error('Payment not found');
+        }
 
-        return {
-            ...payment,
-            biller
-        };
+        return payment;
     };
 
     // Get Payments By Biller And Date
@@ -314,6 +410,7 @@ const paymentUseCases = (paymentDB) => {
     };
 
     return {
+        initializeBillerIntegration,
         createPayment,
         getPayment,
         getAllPayments,
