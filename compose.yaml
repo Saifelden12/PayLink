@@ -1,0 +1,53 @@
+name: paylink-local
+
+# Local demo only. SQL Server stays inside the Compose network.
+x-password: &password ${PAYLINK_LOCAL_PASSWORD:-PayLink-Local-2026!}
+
+services:
+  database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: *password
+    volumes:
+      - data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", 'SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  mock-billers:
+    build:
+      context: ./src
+      dockerfile: mock-billers/Dockerfile
+
+  paylink:
+    build: ./src
+    command: ["sh", "-c", "node database/setup-local.js && exec node paylink.js"]
+    environment:
+      DB_HOST: database
+      DB_PORT: "1433"
+      DB_USER: sa
+      DB_PASSWORD: *password
+      DB_NAME: PayLink
+      ELECTROCO_BASE_URL: http://mock-billers:5001/electroco
+      ELECTROCO_API_KEY: mock-key
+    depends_on:
+      database:
+        condition: service_healthy
+      mock-billers:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/billers').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  data:
