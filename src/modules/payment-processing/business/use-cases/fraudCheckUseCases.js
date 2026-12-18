@@ -63,14 +63,14 @@ class BlockedAccountHandler extends FraudHandler {
 
             await accountsWallet.customer.updateCustomerBlockStatus(
                 customer.customerId,
-                'ACTIVE',
+                'Active',
                 null
             );
 
-            customer.status = 'ACTIVE';
+            customer.status = 'Active';
         }
 
-        if (customer.status !== 'ACTIVE') {
+        if (customer.status !== 'Active') {
             throw createFraudError(
                 'Customer account is not active'
             );

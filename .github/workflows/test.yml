@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -10,12 +11,15 @@ jobs:
     defaults:
       run:
         working-directory: src
+
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: src/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -29,8 +33,28 @@ jobs:
       - name: Start containers
         run: docker compose up -d
 
-      - name: Run tests
-        run: node --test
+      - name: Run tests with Module Coverage
+        run: |
+          npx c8 \
+            --include="modules/**/*.js" \
+            --all \
+            --check-coverage \
+            --lines 70 \
+            --functions 70 \
+            --branches 70 \
+            --statements 70 \
+            --reporter=text \
+            --reporter=html \
+            --reporter=json-summary \
+            node --test
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-coverage-report
+          path: src/coverage/
+          if-no-files-found: ignore
 
       - name: Show logs on failure
         if: failure()

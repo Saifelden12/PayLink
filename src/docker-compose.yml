@@ -1,17 +1,5 @@
 
 services:
-  paylink:
-    build: .
-    container_name: paylink
-    ports:
-      - "5000:5000"
-    environment:
-      ELECTROCO_BASE_URL: http://mock-billers:5001/electroco
-      ELECTROCO_API_KEY: mock-key
-    depends_on:
-      - database
-      - mock-billers
-
   database:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: paylink-database
@@ -23,6 +11,23 @@ services:
       - "1433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P '' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  paylink:
+    build: .
+    container_name: paylink
+    ports:
+      - "5000:5000"
+    depends_on:
+      database:
+        condition: service_healthy
+      mock-billers:
+        condition: service_started
 
   mock-billers:
     build:
@@ -31,7 +36,9 @@ services:
     container_name: paylink-mock-billers
     ports:
       - "5001:5001"
-
+      - "5002:5002"
+      - "5003:5003"
+      - "5004:5004"
 
 volumes:
   sqlserver_data:

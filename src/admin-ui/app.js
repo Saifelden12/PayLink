@@ -35,7 +35,6 @@ function ep(title, method, path, fields = [], params = []) {
 
 // ============================================================
 // 2. NAVIGATION
-// Only documented API modules are included.
 // ============================================================
 
 const navigation = [
@@ -102,17 +101,11 @@ const navigation = [
 
 // ============================================================
 // 3. API ENDPOINT CONFIGURATION
-// Paths and request bodies follow the supplied API spec.
 // ============================================================
 
 const endpointConfig = {
 
     dashboard: [],
-
-    // --------------------------------------------------------
-    // CUSTOMERS
-    // No GET /api/customers list endpoint exists.
-    // --------------------------------------------------------
 
     customers: [
         ep("Create customer", "POST", "/api/customers", [
@@ -121,11 +114,9 @@ const endpointConfig = {
             f("status", "text", true),
             f("verificationLevel")
         ]),
-
         ep("Get customer", "GET", "/api/customers/:customerId", [], [
             "customerId"
         ]),
-
         ep("Update customer", "PUT", "/api/customers/:customerId", [
             f("name"),
             f("phone"),
@@ -134,87 +125,61 @@ const endpointConfig = {
         ], ["customerId"])
     ],
 
-    // --------------------------------------------------------
-    // AGENTS
-    // --------------------------------------------------------
-
     agents: [
         ep("Create agent", "POST", "/api/agents", [
             f("name", "text", true),
             f("shopName")
         ]),
-
         ep("Get agent", "GET", "/api/agents/:agentId", [], [
             "agentId"
         ]),
-
         ep("Update agent", "PUT", "/api/agents/:agentId", [
             f("name"),
             f("shopName")
         ], ["agentId"])
     ],
 
-    // --------------------------------------------------------
-    // ADMINS
-    // --------------------------------------------------------
-
     admins: [
         ep("Create admin", "POST", "/api/admins", [
             f("name", "text", true)
         ]),
-
         ep("Get admin", "GET", "/api/admins/:adminId", [], [
             "adminId"
         ]),
-
         ep("Update admin", "PUT", "/api/admins/:adminId", [
             f("name")
         ], ["adminId"])
     ],
 
-    // --------------------------------------------------------
-    // SUPPORT EMPLOYEES
-    // --------------------------------------------------------
-
     supportEmployees: [
         ep("Create support employee", "POST", "/api/support-employees", [
             f("name", "text", true)
         ]),
-
         ep("Get support employee", "GET", "/api/support-employees/:employeeId", [], [
             "employeeId"
         ]),
-
         ep("Update support employee", "PUT", "/api/support-employees/:employeeId", [
             f("name")
         ], ["employeeId"])
     ],
-
-    // --------------------------------------------------------
-    // WALLETS
-    // --------------------------------------------------------
 
     wallets: [
         ep("Create wallet", "POST", "/api/wallets", [
             f("userId", "number", true, [], { min: 1, step: 1 }),
             f("currency", "text")
         ]),
-
         ep("Get wallet", "GET", "/api/wallets/:walletId", [], [
             "walletId"
         ]),
-
         ep("Get wallet balance", "GET", "/api/wallets/:walletId/balance", [], [
             "walletId"
         ]),
-
         ep("Top up wallet", "POST", "/api/wallets/top-up", [
             f("walletId", "number", true, [], { min: 1, step: 1 }),
             f("customerId", "number", true, [], { min: 1, step: 1 }),
             f("amount", "number", true, [], { min: 0.000001 }),
             f("idempotencyKey")
         ]),
-
         ep("Create wallet hold", "POST", "/api/wallets/holds", [
             f("walletId", "number", true, [], { min: 1, step: 1 }),
             f("paymentId", "number", true, [], { min: 1, step: 1 }),
@@ -222,27 +187,17 @@ const endpointConfig = {
         ])
     ],
 
-    // --------------------------------------------------------
-    // WALLET HOLDS
-    // --------------------------------------------------------
-
     walletHolds: [
         ep("Get hold", "GET", "/api/wallets/holds/:holdId", [], [
             "holdId"
         ]),
-
         ep("Release hold", "PATCH", "/api/wallets/holds/:holdId/release", [], [
             "holdId"
         ]),
-
         ep("Update hold status", "PATCH", "/api/wallets/holds/:holdId/status", [
             f("status", "text", true)
         ], ["holdId"])
     ],
-
-    // --------------------------------------------------------
-    // LEDGER ENTRIES
-    // --------------------------------------------------------
 
     ledgerEntries: [
         ep("Create ledger entry", "POST", "/api/ledger-entries", [
@@ -252,19 +207,13 @@ const endpointConfig = {
             f("paymentId", "number", false, [], { min: 1, step: 1 }),
             f("date", "date")
         ]),
-
         ep("Get wallet ledger", "GET", "/api/ledger-entries/wallet/:walletId", [], [
             "walletId"
         ]),
-
         ep("Get ledger entry", "GET", "/api/ledger-entries/:entryId", [], [
             "entryId"
         ])
     ],
-
-    // --------------------------------------------------------
-    // BILLERS
-    // --------------------------------------------------------
 
     billers: [
         ep("Create biller", "POST", "/api/billers", [
@@ -272,27 +221,19 @@ const endpointConfig = {
             f("name", "text", true),
             f("status", "select", false, ["ACTIVE", "DISABLED"])
         ]),
-
         ep("List billers", "GET", "/api/billers"),
-
         ep("Get biller", "GET", "/api/billers/:billerId", [], [
             "billerId"
         ]),
-
         ep("Update biller", "PUT", "/api/billers/:billerId", [
             f("adminId", "number", false, [], { min: 1, step: 1 }),
             f("name"),
             f("status", "select", false, ["ACTIVE", "DISABLED"])
         ], ["billerId"]),
-
         ep("Update biller status", "PATCH", "/api/billers/:billerId/status", [
             f("status", "select", true, ["ACTIVE", "DISABLED"])
         ], ["billerId"])
     ],
-
-    // --------------------------------------------------------
-    // BILLER SERVICES
-    // --------------------------------------------------------
 
     billerServices: [
         ep("Create service", "POST", "/api/biller-services", [
@@ -303,17 +244,13 @@ const endpointConfig = {
             f("maxAmount", "number", true, [], { min: 0 }),
             f("status", "select", false, ["ACTIVE", "DISABLED"])
         ]),
-
         ep("List services", "GET", "/api/biller-services"),
-
         ep("Get service", "GET", "/api/biller-services/:serviceId", [], [
             "serviceId"
         ]),
-
         ep("Get services by biller", "GET", "/api/biller-services/biller/:billerId", [], [
             "billerId"
         ]),
-
         ep("Update service", "PUT", "/api/biller-services/:serviceId", [
             f("billerId", "number", false, [], { min: 1, step: 1 }),
             f("adminId", "number", false, [], { min: 1, step: 1 }),
@@ -322,15 +259,10 @@ const endpointConfig = {
             f("maxAmount", "number", false, [], { min: 0 }),
             f("status", "select", false, ["ACTIVE", "DISABLED"])
         ], ["serviceId"]),
-
         ep("Update service status", "PATCH", "/api/biller-services/:serviceId/status", [
             f("status", "select", true, ["ACTIVE", "DISABLED"])
         ], ["serviceId"])
     ],
-
-    // --------------------------------------------------------
-    // REQUIRED FIELDS
-    // --------------------------------------------------------
 
     requiredFields: [
         ep("Create required field", "POST", "/api/required-fields", [
@@ -339,22 +271,18 @@ const endpointConfig = {
             f("fieldType", "text", true),
             f("validationRule")
         ]),
-
         ep("Get required fields by service", "GET", "/api/required-fields/service/:serviceId", [], [
             "serviceId"
         ]),
-
         ep("Get required field", "GET", "/api/required-fields/:fieldId", [], [
             "fieldId"
         ]),
-
         ep("Update required field", "PUT", "/api/required-fields/:fieldId", [
             f("serviceId", "number", false, [], { min: 1, step: 1 }),
             f("fieldName"),
             f("fieldType"),
             f("validationRule")
         ], ["fieldId"]),
-
         ep("Delete required field", "DELETE", "/api/required-fields/:fieldId", [], [
             "fieldId"
         ])
@@ -373,27 +301,28 @@ const endpointConfig = {
             f("serviceId", "number", false, [], { min: 1, step: 1 }),
             f("agentId", "number", false, [], { min: 1, step: 1 }),
             f("idempotencyKey"),
-            f("billerReference")
+            f("billerReference"),
+
+            // Biller-specific fields.
+            // These are displayed only for BILL_PAYMENT.
+            f("meterNumber"),
+            f("accountNumber"),
+            f("phoneNumber")
         ]),
 
         ep("List payments", "GET", "/api/payments"),
-
         ep("Get payment", "GET", "/api/payments/:paymentId", [], [
             "paymentId"
         ]),
-
         ep("Get customer payments", "GET", "/api/payments/customer/:customerId", [], [
             "customerId"
         ]),
-
         ep("Get wallet payments", "GET", "/api/payments/wallet/:walletId", [], [
             "walletId"
         ]),
-
         ep("Get payments by status", "GET", "/api/payments/status/:status", [], [
             "status"
         ]),
-
         ep("Transition payment", "PATCH", "/api/payments/:paymentId/transition", [
             f("action", "select", true, [
                 "holdFunds",
@@ -408,10 +337,6 @@ const endpointConfig = {
         ], ["paymentId"])
     ],
 
-    // --------------------------------------------------------
-    // REFUNDS
-    // --------------------------------------------------------
-
     refunds: [
         ep("Create refund", "POST", "/api/refunds", [
             f("paymentId", "number", true, [], { min: 1, step: 1 }),
@@ -420,67 +345,49 @@ const endpointConfig = {
             f("reason", "text", true),
             f("employeeId", "number", false, [], { min: 1, step: 1 })
         ]),
-
         ep("Get refunds by payment", "GET", "/api/refunds/payment/:paymentId", [], [
             "paymentId"
         ]),
-
         ep("Get refund", "GET", "/api/refunds/:refundId", [], [
             "refundId"
         ]),
-
         ep("Complete refund", "PATCH", "/api/refunds/:refundId/complete", [], [
             "refundId"
         ]),
-
         ep("Fail refund", "PATCH", "/api/refunds/:refundId/fail", [], [
             "refundId"
         ]),
-
         ep("Assign refund employee", "PATCH", "/api/refunds/:refundId/employee", [
             f("employeeId", "number", true, [], { min: 1, step: 1 })
         ], ["refundId"])
     ],
-
-    // --------------------------------------------------------
-    // BILLER INTEGRATION
-    // --------------------------------------------------------
 
     integration: [
         ep("Inquire bill", "POST", "/api/biller-integration/inquire/:billerName", [
             f("meterNumber"),
             f("accountNumber")
         ], ["billerName"]),
-
         ep("Send payment to biller", "POST", "/api/biller-integration/payments/:paymentId/send", [
             f("meterNumber"),
             f("accountNumber"),
             f("phoneNumber")
         ], ["paymentId"]),
-
         ep("Retry payment", "POST", "/api/biller-integration/payments/:paymentId/retry", [
             f("attemptNumber", "number", false, [], { min: 1, step: 1 }),
             f("meterNumber"),
             f("accountNumber"),
             f("phoneNumber")
         ], ["paymentId"]),
-
         ep("Handle biller callback", "POST", "/api/biller-integration/callbacks/:billerName", [
             f("status", "select", true, ["SUCCESS", "FAILED"])
         ], ["billerName"]),
-
         ep("Create NetCo batch", "POST", "/api/biller-integration/netco/batch", [
             f("payments", "json", true)
         ]),
-
         ep("Process NetCo batch results", "POST", "/api/biller-integration/netco/batch/results", [
             f("resultData", "textarea", true)
         ])
     ],
-
-    // --------------------------------------------------------
-    // RECONCILIATIONS
-    // --------------------------------------------------------
 
     reconciliation: [
         ep("Create reconciliation", "POST", "/api/reconciliations", [
@@ -488,25 +395,17 @@ const endpointConfig = {
             f("date", "date", true),
             f("settlementData", "json", true)
         ]),
-
         ep("List reconciliations", "GET", "/api/reconciliations"),
-
         ep("Get reconciliations by biller", "GET", "/api/reconciliations/biller/:billerId", [], [
             "billerId"
         ]),
-
         ep("Get reconciliation report", "GET", "/api/reconciliations/:reconciliationId/report", [], [
             "reconciliationId"
         ]),
-
         ep("Get reconciliation", "GET", "/api/reconciliations/:reconciliationId", [], [
             "reconciliationId"
         ])
     ],
-
-    // --------------------------------------------------------
-    // FEES
-    // --------------------------------------------------------
 
     fees: [
         ep("Create fee configuration", "POST", "/api/fees", [
@@ -526,16 +425,13 @@ const endpointConfig = {
             f("effectiveFrom", "date"),
             f("effectiveTo", "date")
         ]),
-
         ep("Calculate fee", "POST", "/api/fees/calculate", [
             f("serviceId", "number", true, [], { min: 1, step: 1 }),
             f("amount", "number", true, [], { min: 0.000001 })
         ]),
-
         ep("Get fee configuration", "GET", "/api/fees/:feeConfigId", [], [
             "feeConfigId"
         ]),
-
         ep("Update fee configuration", "PUT", "/api/fees/:feeConfigId", [
             f("serviceId", "number", false, [], { min: 1, step: 1 }),
             f("feeType", "select", false, [
@@ -555,38 +451,26 @@ const endpointConfig = {
         ], ["feeConfigId"])
     ],
 
-    // --------------------------------------------------------
-    // COMMISSIONS
-    // --------------------------------------------------------
-
     commissions: [
         ep("Create commission", "POST", "/api/commissions", [
             f("paymentId", "number", true, [], { min: 1, step: 1 }),
             f("agentId", "number", true, [], { min: 1, step: 1 }),
             f("amount", "number", true, [], { min: 0 })
         ]),
-
         ep("Calculate commission", "POST", "/api/commissions/calculate", [
             f("amount", "number", true, [], { min: 0.000001 }),
             f("commissionPercentage", "number", true, [], { min: 0 })
         ]),
-
         ep("Get commissions by payment", "GET", "/api/commissions/payment/:paymentId", [], [
             "paymentId"
         ]),
-
         ep("Get commissions by agent", "GET", "/api/commissions/agent/:agentId", [], [
             "agentId"
         ]),
-
         ep("Get commission", "GET", "/api/commissions/:commissionId", [], [
             "commissionId"
         ])
     ],
-
-    // --------------------------------------------------------
-    // NOTIFICATIONS
-    // --------------------------------------------------------
 
     notifications: [
         ep("Create notification", "POST", "/api/notifications", [
@@ -595,26 +479,21 @@ const endpointConfig = {
             f("message", "textarea", true),
             f("paymentId", "number", false, [], { min: 1, step: 1 })
         ]),
-
         ep("Create and send notification", "POST", "/api/notifications/send", [
             f("customerId", "number", true, [], { min: 1, step: 1 }),
             f("type", "select", true, ["SMS", "EMAIL", "PUSH"]),
             f("message", "textarea", true),
             f("paymentId", "number", false, [], { min: 1, step: 1 })
         ]),
-
         ep("Get customer notifications", "GET", "/api/notifications/customer/:customerId", [], [
             "customerId"
         ]),
-
         ep("Get notification", "GET", "/api/notifications/:notificationId", [], [
             "notificationId"
         ]),
-
         ep("Send notification", "POST", "/api/notifications/:notificationId/send", [], [
             "notificationId"
         ]),
-
         ep("Retry notification", "POST", "/api/notifications/:notificationId/retry", [], [
             "notificationId"
         ])
@@ -734,7 +613,6 @@ async function apiRequest({ method = "GET", path, body, headers = {} }) {
     }
 }
 
-// Only /health is documented by the backend.
 async function checkHealth() {
     try {
         const response = await fetch(`${getBaseUrl()}/health`, {
@@ -1270,6 +1148,15 @@ function renderEndpointCard(endpoint) {
             fieldNode.dataset.conditionalService = "true";
         }
 
+        // Biller fields are visible only for BILL_PAYMENT.
+        if (
+            endpoint.title === "Create payment" &&
+            ["meterNumber", "accountNumber", "phoneNumber"].includes(field.name)
+        ) {
+            fieldNode.dataset.conditionalBiller = "true";
+            fieldNode.classList.add("hidden");
+        }
+
         form.append(fieldNode);
     }
 
@@ -1324,7 +1211,7 @@ function renderEndpointCard(endpoint) {
 
                 // Payment rules:
                 // BILL_PAYMENT requires serviceId.
-                // TOP_UP must omit serviceId.
+                // TOP_UP must omit serviceId and all biller fields.
 
                 if (endpoint.title === "Create payment") {
                     const type = body.type;
@@ -1337,6 +1224,26 @@ function renderEndpointCard(endpoint) {
 
                     if (type === "TOP_UP") {
                         delete body.serviceId;
+                        delete body.meterNumber;
+                        delete body.accountNumber;
+                        delete body.phoneNumber;
+                        delete body.billerReference;
+                    }
+
+                    if (type === "BILL_PAYMENT") {
+                        // Do not send empty biller-specific values.
+                        for (const fieldName of [
+                            "meterNumber",
+                            "accountNumber",
+                            "phoneNumber"
+                        ]) {
+                            if (
+                                body[fieldName] === undefined ||
+                                body[fieldName] === ""
+                            ) {
+                                delete body[fieldName];
+                            }
+                        }
                     }
                 }
             }
@@ -1369,7 +1276,9 @@ function renderEndpointCard(endpoint) {
         }
     });
 
-    // Dynamic serviceId visibility for payment type.
+    // --------------------------------------------------------
+    // Payment form conditional fields
+    // --------------------------------------------------------
 
     if (endpoint.title === "Create payment") {
         const paymentType = form.elements.namedItem("type");
@@ -1380,19 +1289,42 @@ function renderEndpointCard(endpoint) {
 
         const serviceInput = serviceField.querySelector("input");
 
-        const updateServiceVisibility = () => {
+        const billerFields = [
+            ...form.querySelectorAll('[data-conditional-biller="true"]')
+        ];
+
+        const updatePaymentFieldsVisibility = () => {
             const isBillPayment = paymentType.value === "BILL_PAYMENT";
 
+            // serviceId is needed only for BILL_PAYMENT.
             serviceField.classList.toggle("hidden", !isBillPayment);
             serviceInput.required = isBillPayment;
 
+            // Biller information is also needed only for BILL_PAYMENT.
+            billerFields.forEach(field => {
+                field.classList.toggle("hidden", !isBillPayment);
+            });
+
             if (!isBillPayment) {
                 serviceInput.value = "";
+
+                // Clear biller values when switching to TOP_UP.
+                billerFields.forEach(field => {
+                    const input = field.querySelector("input, select, textarea");
+
+                    if (input) {
+                        input.value = "";
+                    }
+                });
             }
         };
 
-        paymentType.addEventListener("change", updateServiceVisibility);
-        updateServiceVisibility();
+        paymentType.addEventListener(
+            "change",
+            updatePaymentFieldsVisibility
+        );
+
+        updatePaymentFieldsVisibility();
     }
 
     card.append(form, responseHolder);
@@ -1520,7 +1452,6 @@ function renderPaymentTools() {
 
 // ============================================================
 // 13. CALCULATORS
-// These call the real API calculation endpoints.
 // ============================================================
 
 function renderCalculators() {
@@ -1657,7 +1588,6 @@ function renderCalculators() {
 
 // ============================================================
 // 14. PAYMENT WORKFLOW GUIDE
-// No automatic execution.
 // ============================================================
 
 function renderWorkflow() {

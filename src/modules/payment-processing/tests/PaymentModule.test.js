@@ -83,7 +83,7 @@ const createMockResponse = () => {
 const createActiveCustomer = () => ({
     customerId: 1,
     userId: 100,
-    status: 'ACTIVE',
+    status: 'Active',
     verificationLevel: 'VERIFIED'
 });
 
