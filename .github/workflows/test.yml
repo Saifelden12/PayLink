@@ -16,9 +16,9 @@ jobs:
     env:
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_USER: sa
-      DB_HOST: database
+      DB_HOST: localhost
       DB_PORT: 1433
-      DB_NAME: PayLink
+      DB_NAME: PayLink_Test
 
     steps:
       - uses: actions/checkout@v4
