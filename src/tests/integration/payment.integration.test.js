@@ -7,16 +7,6 @@ const crypto = require('node:crypto');
 process.env.DB_NAME = 'PayLink_Test';
 process.env.DB_HOST = process.env.DB_HOST || 'localhost';
 
-// Display database configuration without exposing the password.
-console.log('Integration Test DB Config:', {
-    DB_HOST: process.env.DB_HOST,
-    DB_PORT: process.env.DB_PORT,
-    DB_NAME: process.env.DB_NAME,
-    DB_USER: process.env.DB_USER,
-    DB_PASSWORD_EXISTS: Boolean(process.env.DB_PASSWORD),
-    DB_PASSWORD_LENGTH: process.env.DB_PASSWORD?.length
-});
-
 // Database connection lifecycle.
 const {
     pool,
@@ -34,8 +24,10 @@ let payment = null;
 
 test('Payment Database Integration Tests', async () => {
     try {
+        // Connect to PayLink_Test.
         await connectDB();
 
+        // 1. Create a real customer.
         const createdCustomer =
             await accountsWallet.customer.createCustomer({
                 name: 'Integration Test Customer',
@@ -44,21 +36,43 @@ test('Payment Database Integration Tests', async () => {
                 status: 'Active'
             });
 
-        assert.ok(createdCustomer);
-        assert.ok(createdCustomer.customerId);
-        assert.ok(createdCustomer.userId);
+        assert.ok(
+            createdCustomer,
+            'createCustomer did not return a customer'
+        );
+
+        assert.ok(
+            createdCustomer.customerId,
+            'Created customer does not contain customerId'
+        );
+
+        assert.ok(
+            createdCustomer.userId,
+            'Created customer does not contain userId'
+        );
+
         customer = createdCustomer;
 
+        // 2. Create a real wallet.
         const createdWallet =
             await accountsWallet.wallet.createWallet({
                 userId: customer.userId,
                 currency: 'EGP'
             });
 
-        assert.ok(createdWallet);
-        assert.ok(createdWallet.walletId);
+        assert.ok(
+            createdWallet,
+            'createWallet did not return a wallet'
+        );
+
+        assert.ok(
+            createdWallet.walletId,
+            'Created wallet does not contain walletId'
+        );
+
         wallet = createdWallet;
 
+        // 3. Create a real TOP_UP payment.
         const idempotencyKey = `integration-${crypto.randomUUID()}`;
 
         const createdPayment =
@@ -70,20 +84,38 @@ test('Payment Database Integration Tests', async () => {
                 idempotencyKey
             });
 
-        assert.ok(createdPayment);
-        assert.ok(createdPayment.paymentId);
+        assert.ok(
+            createdPayment,
+            'createPayment did not return a payment'
+        );
+
+        assert.ok(
+            createdPayment.paymentId,
+            'Created payment does not contain paymentId'
+        );
+
         payment = createdPayment;
 
-        assert.equal(createdPayment.customerId, customer.customerId);
-        assert.equal(createdPayment.walletId, wallet.walletId);
+        assert.equal(
+            createdPayment.customerId,
+            customer.customerId
+        );
+
+        assert.equal(
+            createdPayment.walletId,
+            wallet.walletId
+        );
+
         assert.equal(createdPayment.type, 'TOP_UP');
         assert.equal(Number(createdPayment.amount), 100);
         assert.equal(createdPayment.status, 'Initiated');
 
+        // 4. Read payment through the public interface.
         const savedPayment =
             await payments.payment.getPayment(payment.paymentId);
 
-        assert.ok(savedPayment);
+        assert.ok(savedPayment, 'Payment was not found');
+
         assert.equal(savedPayment.paymentId, payment.paymentId);
         assert.equal(savedPayment.customerId, customer.customerId);
         assert.equal(savedPayment.walletId, wallet.walletId);
@@ -91,6 +123,7 @@ test('Payment Database Integration Tests', async () => {
         assert.equal(Number(savedPayment.amount), 100);
         assert.equal(savedPayment.status, 'Initiated');
 
+        // 5. Verify idempotency.
         const duplicatePayment =
             await payments.payment.createPayment({
                 customerId: customer.customerId,
@@ -113,6 +146,7 @@ test('Payment Database Integration Tests', async () => {
             if (pool.connected) {
                 const db = await pool;
 
+                // Delete payment test data.
                 if (payment) {
                     await db.request()
                         .input('paymentId', payment.paymentId)
@@ -122,6 +156,7 @@ test('Payment Database Integration Tests', async () => {
                         `);
                 }
 
+                // Delete wallet test data.
                 if (wallet) {
                     await db.request()
                         .input('walletId', wallet.walletId)
@@ -131,6 +166,7 @@ test('Payment Database Integration Tests', async () => {
                         `);
                 }
 
+                // Delete customer and user test data.
                 if (customer) {
                     await db.request()
                         .input('customerId', customer.customerId)
