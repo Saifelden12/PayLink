@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -7,15 +8,35 @@ on:
 jobs:
   ci:
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: src
+
+    env:
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_USER: sa
+      DB_HOST: database
+      DB_PORT: 1433
+      DB_NAME: PayLink
+
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Verify database password
+        run: |
+          if [ -z "$DB_PASSWORD" ]; then
+            echo "DB_PASSWORD secret is missing"
+            exit 1
+          fi
+          echo "DB_PASSWORD is configured"
 
       - name: Install dependencies
         run: npm ci
@@ -23,14 +44,67 @@ jobs:
       - name: Lint
         run: npx eslint .
 
-      - name: Build
+      - name: Build Docker images
         run: docker compose build
 
       - name: Start containers
         run: docker compose up -d
 
-      - name: Run tests
-        run: node --test tests/
+      - name: Wait for SQL Server
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T database \
+              /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost \
+              -U sa \
+              -P "$DB_PASSWORD" \
+              -C \
+              -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server is ready"
+              exit 0
+            fi
+
+            echo "Waiting for SQL Server..."
+            sleep 5
+          done
+
+          echo "SQL Server failed to become ready"
+          docker compose logs database
+          exit 1
+
+      - name: Run tests with coverage
+        run: |
+          TEST_FILES=$(find . -type f -name "*.test.js" \
+            ! -path "./tests/integration/*")
+
+          if [ -z "$TEST_FILES" ]; then
+            echo "No test files found"
+            exit 1
+          fi
+
+          echo "Running tests:"
+          echo "$TEST_FILES"
+
+          npx c8 \
+            --include="modules/**/*.js" \
+            --all \
+            --check-coverage \
+            --lines 70 \
+            --functions 70 \
+            --branches 70 \
+            --statements 70 \
+            --reporter=text \
+            --reporter=html \
+            --reporter=json-summary \
+            node --test $TEST_FILES
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-coverage-report
+          path: src/coverage/
+          if-no-files-found: ignore
 
       - name: Show logs on failure
         if: failure()

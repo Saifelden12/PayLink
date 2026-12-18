@@ -270,3 +270,97 @@ Failed -> Refunded when we release the hold back to the wallet
 
 Only Completed, Rejected and Refunded are final. Failed is not final. Also an Unknown payment should never go straight to Refunded, it has to go through Failed first, because we only return the money when we're sure the biller never got it.
 
+
+## Phase 2
+
+Dates are approximate. We reconstructed the prompts and AI answers from the project work. The Adapter and Factory entries reflect the current registry design.
+
+| Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict (accepted, fixed, rejected) and why |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-07 | Youssef | Database | Claude (Sonnet 5.5) | [ERD to database schema](#prompt-8) | The AI turned our ERD into SQL Server tables with primary keys, foreign keys and constraints. | Accepted. The tables and relationships matched our ERD. |
+| 2026-12-09 | Omar | Architecture | ChatGPT (GPT-6 Astra) | [Architecture decision records](#prompt-9) | The AI documented our modular monolith, direct module calls and shared database with module-owned tables. | Accepted. The decisions match how the modules call each other and write data. |
+| 2026-12-11 | Seif | Design | ChatGPT (free version) | [Adapter pattern](#prompt-10) | The AI supplied adapters for ElectroCo, AquaCo and NetCo. | Fixed. TopUpNet needed its own adapter and a registry entry (fixes 1 and 2). |
+| 2026-12-12 | Seif | Design | ChatGPT (free version) | [Factory pattern](#prompt-11) | The AI manually listed three billers in createAll() and missed TopUpNet. | Fixed. The factory now creates every adapter in the registry (fix 3). |
+| 2026-12-14 | Omar | Design | ChatGPT (GPT-6 Astra) | [Observer pattern](#prompt-12) | The AI used `Promise.all()` and added each observer without checking whether it was already subscribed. | Fixed. We needed every channel result and only one update per observer instance (fixes 4 and 5). |
+
+### Full prompts for Phase 2
+
+### Prompt 8
+
+**ERD to database schema**
+
+**Context:** We are building the PayLink database in SQL Server.
+
+**Task:** Convert our ERD into a database schema.
+
+**Input:** Use the entities, attributes and relationships in `docs/design/erd.png`.
+
+**Constraints:** Keep the names from the diagram, link related tables with foreign keys and use `DECIMAL(18,2)` for money.
+
+**Expected Output:** Write the SQL statements in the order needed to create the tables.
+
+### Prompt 9
+
+**Architecture decision records**
+
+**Context:** We need to explain the architecture we used in PayLink Phase 2.
+
+**Task:** Write three architecture decision records covering the architecture style, module communication and data ownership.
+
+**Input:** Check `src/paylink.js`, the module interfaces and use cases, the database code and the migrations.
+
+**Constraints:** Compare at least two options per decision. Explain the trade-offs and use actual calls and table names from our project.
+
+**Expected Output:** Put the three records in one Markdown file under `docs/adr/` and include a short analysis of performance, availability and modifiability.
+
+### Prompt 10
+
+**Adapter pattern**
+
+**Context:** PayLink connects to ElectroCo, AquaCo, TopUpNet and NetCo.
+
+**Task:** Implement an adapter for each biller and register all four in BillerRegistry.js.
+
+**Input:** TopUpNet needs a phone number, amount and payment reference.
+
+**Constraints:** Keep each request format inside its adapter. Pass the adapters to the use case as a group.
+
+**Expected Output:** Show the registry entries and how TopUpNet builds its request.
+
+**Fix 1.** The AI left out the TopUpNet implementation. We added `TopUpNetAdapter.js` to format the phone number, amount and payment reference for a top-up request.
+
+**Fix 2.** The registry also needed a TopUpNet entry. We linked `TopUpNetAdapter` to the `TOPUPNET` configuration prefix in `BillerRegistry.js` so the factory could find it.
+
+### Prompt 11
+
+**Factory pattern**
+
+**Context:** The old factory listed adapter classes and configuration prefixes separately.
+
+**Task:** Use BillerRegistry.js to create the adapters in BillerAdapterFactory.js.
+
+**Input:** Start with BillerAdapterFactoryOld.js and the four registered billers.
+
+**Constraints:** Keep create(name) and reject unknown billers. Avoid a second list of names.
+
+**Expected Output:** Show how createAll() creates every registered adapter.
+
+**Fix 3.** The suggested `createAll()` listed three names and skipped TopUpNet. We used `Object.keys(BillerRegistry)` so both `index.js` and `BillerIntegrationController.js` receive all registered adapters.
+
+### Prompt 12
+
+**Observer pattern**
+
+**Context:** PayLink sends payment updates by SMS, email and push notification.
+
+**Task:** Use Observer to notify all registered channels about one payment event.
+
+**Input:** Use the channel checks in notificationUseCasesOld.js and the three notification classes.
+
+**Constraints:** Keep the existing send logic. Collect every result even if one channel fails. Notify each observer only once per event.
+
+**Expected Output:** Show the subscribe and notify methods in NotificationSubject.js.
+
+**Fix 4.** The AI used `Promise.all()`. If email rejected, we lost the combined results even though SMS and push could still succeed. We used `Promise.allSettled()` to check each result separately.
+
+**Fix 5.** The AI added the observer every time `subscribe()` was called. We added `!this.observers.includes(observer)` so registering the same SMS observer twice would not send two updates for one event.

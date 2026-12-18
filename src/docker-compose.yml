@@ -1,21 +1,48 @@
-services:
-  app:
-    build: .
-    container_name: paylink
-    ports:
-      - "5000:5000"
 
+services:
   database:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: paylink-database
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     ports:
       - "1433:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  paylink:
+    build: .
+    container_name: paylink
+    ports:
+      - "5000:5000"
+    depends_on:
+      database:
+        condition: service_healthy
+      mock-billers:
+        condition: service_started
+
+  mock-billers:
+    build:
+      context: .
+      dockerfile: mock-billers/Dockerfile
+    container_name: paylink-mock-billers
+    ports:
+      - "5001:5001"
+      - "5002:5002"
+      - "5003:5003"
+      - "5004:5004"
 
 volumes:
   sqlserver_data:

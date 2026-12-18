@@ -82,6 +82,12 @@ class Refund {
     status
 }
 
+class Fee {
+    feeId
+    amount
+    type
+}
+
 class Commission {
     commissionId
     amount
@@ -99,9 +105,18 @@ class Reconciliation {
     status
 }
 
+class Notification {
+    notificationId
+    message
+    status
+    date
+}
+
 ' ================ RELATIONSHIPS ================
 
 Customer "1" -- "1" Wallet : owns
+
+Agent "1" -- "1" Wallet : owns
 
 Wallet "1" *-- "0..*" LedgerEntry : contains
 
@@ -144,5 +159,13 @@ Payment "1" -- "0..*" AuditLog : generates
 Biller "1" -- "0..*" Reconciliation : has
 
 Reconciliation "1" -- "0..*" Payment : checks
+
+' ================ NEW RELATIONSHIPS ================
+
+Payment "1" -- "0..*" Notification : generates
+
+Customer "1" -- "0..*" Notification : receives
+
+Payment "1" -- "0..1" Fee : has
 
 @enduml
