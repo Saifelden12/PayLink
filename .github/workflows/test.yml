@@ -15,15 +15,28 @@ jobs:
 
     env:
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_USER: sa
+      DB_HOST: database
+      DB_PORT: 1433
+      DB_NAME: PayLink
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: src/package-lock.json
+
+      - name: Verify database password
+        run: |
+          if [ -z "$DB_PASSWORD" ]; then
+            echo "DB_PASSWORD secret is missing"
+            exit 1
+          fi
+          echo "DB_PASSWORD is configured"
 
       - name: Install dependencies
         run: npm ci
@@ -36,6 +49,28 @@ jobs:
 
       - name: Start containers
         run: docker compose up -d
+
+      - name: Wait for SQL Server
+        run: |
+          for i in {1..30}; do
+            if docker compose exec -T database \
+              /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost \
+              -U sa \
+              -P "$DB_PASSWORD" \
+              -C \
+              -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server is ready"
+              exit 0
+            fi
+
+            echo "Waiting for SQL Server..."
+            sleep 5
+          done
+
+          echo "SQL Server failed to become ready"
+          docker compose logs database
+          exit 1
 
       - name: Run tests with coverage
         run: |
