@@ -26,6 +26,30 @@ const reconciliationUseCases = (
     };
 
 
+    // Normalize Payment Status
+    const normalizeStatus = (status) => {
+
+        if (typeof status !== 'string' || !status.trim()) {
+            throw new Error('Invalid payment status');
+        }
+
+        const normalized = status.trim().toUpperCase();
+
+        if (normalized === 'SUCCESS') {
+            return 'COMPLETED';
+        }
+
+        if (
+            normalized === 'COMPLETED' ||
+            normalized === 'FAILED'
+        ) {
+            return normalized;
+        }
+
+        throw new Error(`Unsupported payment status: ${status}`);
+    };
+
+
     // Validate Unique References
     const validateUniqueReferences = (records, source) => {
 
@@ -77,7 +101,7 @@ const reconciliationUseCases = (
 
         try {
 
-            // Get Completed PayLink Payments
+            // Get PayLink Payments
             const payments =
                 await paymentUseCases.getPaymentsByBillerAndDate(
                     billerId,
@@ -100,9 +124,10 @@ const reconciliationUseCases = (
                 'PayLink Payments'
             );
 
-            // Validate Settlement Amounts
+            // Validate Settlement Data
             settlementData.forEach(settlement => {
                 toCents(settlement.amount);
+                normalizeStatus(settlement.status);
             });
 
             // Create Payment Map
@@ -152,9 +177,21 @@ const reconciliationUseCases = (
 
                 const expectedAmount = Number(payment.amount);
 
-                const matched =
+                const amountMatched =
                     toCents(expectedAmount) ===
                     toCents(actualAmount);
+
+                const paymentStatus =
+                    normalizeStatus(payment.status);
+
+                const settlementStatus =
+                    normalizeStatus(settlement.status);
+
+                const statusMatched =
+                    paymentStatus === settlementStatus;
+
+                const matched =
+                    amountMatched && statusMatched;
 
                 items.push(
                     new ReconciliationItem({

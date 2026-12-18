@@ -1,6 +1,45 @@
 
 const Wallet = require('../classes/Wallet');
 
+// Locks are isolated per database instance and wallet.
+const walletLocksByDB = new WeakMap();
+
+const withWalletLock = async (walletId, walletDB, operation) => {
+    let walletLocks = walletLocksByDB.get(walletDB);
+
+    if (!walletLocks) {
+        walletLocks = new Map();
+        walletLocksByDB.set(walletDB, walletLocks);
+    }
+
+    const key = String(walletId);
+
+    const previous = walletLocks.get(key) || Promise.resolve();
+
+    let release;
+
+    const current = new Promise(resolve => {
+        release = resolve;
+    });
+
+    const queued = previous.then(() => current);
+
+    walletLocks.set(key, queued);
+
+    await previous;
+
+    try {
+        return await operation();
+    } finally {
+        release();
+
+        if (walletLocks.get(key) === queued) {
+            walletLocks.delete(key);
+        }
+    }
+};
+
+
 // Create Wallet
 const createWallet = async (walletData, walletDB) => {
     const existingWallet = await walletDB.getByUserId(walletData.userId);
@@ -115,22 +154,31 @@ const createHold = async (holdData, walletDB) => {
         throw new Error('Hold amount must be greater than zero');
     }
 
-    const balance = await getWalletBalance(holdData.walletId, walletDB);
+    return await withWalletLock(
+        holdData.walletId,
+        walletDB,
+        async () => {
+            const balance = await getWalletBalance(
+                holdData.walletId,
+                walletDB
+            );
 
-    if (amount > balance.availableBalance) {
-        throw new Error('Insufficient available balance');
-    }
+            if (amount > balance.availableBalance) {
+                throw new Error('Insufficient available balance');
+            }
 
-    const hold = {
-        walletId: holdData.walletId,
-        paymentId: holdData.paymentId,
-        amount,
-        status: 'ACTIVE',
-        createdAt: new Date(),
-        releasedAt: null
-    };
+            const hold = {
+                walletId: holdData.walletId,
+                paymentId: holdData.paymentId,
+                amount,
+                status: 'ACTIVE',
+                createdAt: new Date(),
+                releasedAt: null
+            };
 
-    return await walletDB.createHold(hold);
+            return await walletDB.createHold(hold);
+        }
+    );
 };
 
 

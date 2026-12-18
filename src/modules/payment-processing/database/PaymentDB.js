@@ -249,7 +249,7 @@ const getByBillerAndDate = async (billerId, date) => {
             INNER JOIN BillerService bs
                 ON p.serviceId = bs.serviceId
             WHERE bs.billerId = @billerId
-              AND p.status = 'Completed'
+              AND p.status = ('Completed', 'Failed')
               AND p.[date] >= @date
               AND p.[date] < DATEADD(DAY, 1, @date)
             ORDER BY p.[date], p.paymentId;

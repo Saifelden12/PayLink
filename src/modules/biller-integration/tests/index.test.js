@@ -27,6 +27,14 @@ const adapterFactoryMock = {
         });
 
         return adapterInstances[name];
+    },
+
+    createAll() {
+        calls.push({
+            method: 'createAllAdapters'
+        });
+
+        return { ...adapterInstances };
     }
 };
 
@@ -94,47 +102,27 @@ const reconciliationUseCasesMock = (
 
     reconciliationInstance = {
         async createReconciliation(...args) {
-            calls.push({
-                method: 'createReconciliation',
-                args
-            });
-
+            calls.push({ method: 'createReconciliation', args });
             return 'createReconciliation-result';
         },
 
         async getReconciliationReport(...args) {
-            calls.push({
-                method: 'getReconciliationReport',
-                args
-            });
-
+            calls.push({ method: 'getReconciliationReport', args });
             return 'getReconciliationReport-result';
         },
 
         async getReconciliation(...args) {
-            calls.push({
-                method: 'getReconciliation',
-                args
-            });
-
+            calls.push({ method: 'getReconciliation', args });
             return 'getReconciliation-result';
         },
 
         async getAllReconciliations(...args) {
-            calls.push({
-                method: 'getAllReconciliations',
-                args
-            });
-
+            calls.push({ method: 'getAllReconciliations', args });
             return 'getAllReconciliations-result';
         },
 
         async getReconciliationsByBiller(...args) {
-            calls.push({
-                method: 'getReconciliationsByBiller',
-                args
-            });
-
+            calls.push({ method: 'getReconciliationsByBiller', args });
             return 'getReconciliationsByBiller-result';
         }
     };
@@ -183,8 +171,6 @@ mockModule(
     BillerIntegrationUseCasesMock
 );
 
-// IMPORTANT:
-// Match the exact filename casing used by index.js.
 mockModule(
     '../business/use-cases/ReconciliationUseCases.js',
     reconciliationUseCasesMock
@@ -253,13 +239,10 @@ function loadFreshIndex() {
 
 test('Index - creates all adapters when module is loaded', () => {
     const adapterCalls = calls.filter(
-        call => call.method === 'createAdapter'
+        call => call.method === 'createAllAdapters'
     );
 
-    assert.deepEqual(
-        adapterCalls.map(call => call.name),
-        ['ElectroCo', 'AquaCo', 'TopUpNet', 'NetCo']
-    );
+    assert.equal(adapterCalls.length, 1);
 });
 
 test('Index - initialize rejects missing paymentUseCases', () => {
@@ -289,23 +272,28 @@ test('Index - initializes Biller Integration Use Cases', () => {
 
     assert.ok(initializationCall);
 
+    assert.deepEqual(
+        Object.keys(initializationCall.dependencies.adapters),
+        ['ElectroCo', 'AquaCo', 'TopUpNet', 'NetCo']
+    );
+
     assert.equal(
-        initializationCall.dependencies.electroCoAdapter,
+        initializationCall.dependencies.adapters.ElectroCo,
         adapterInstances.ElectroCo
     );
 
     assert.equal(
-        initializationCall.dependencies.aquaCoAdapter,
+        initializationCall.dependencies.adapters.AquaCo,
         adapterInstances.AquaCo
     );
 
     assert.equal(
-        initializationCall.dependencies.topUpNetAdapter,
+        initializationCall.dependencies.adapters.TopUpNet,
         adapterInstances.TopUpNet
     );
 
     assert.equal(
-        initializationCall.dependencies.netCoAdapter,
+        initializationCall.dependencies.adapters.NetCo,
         adapterInstances.NetCo
     );
 
@@ -447,11 +435,7 @@ test('Index - createReconciliation rejects before initialization', () => {
     const freshIndex = loadFreshIndex();
 
     assert.throws(
-        () => freshIndex.createReconciliation(
-            1,
-            '2026-12-16',
-            []
-        ),
+        () => freshIndex.createReconciliation(1, '2026-12-16', []),
         /Reconciliation is not initialized/
     );
 });
@@ -511,14 +495,9 @@ test('Index - inquireBill forwards arguments and result', async () => {
 
     assert.equal(result, 'inquireBill-result');
 
-    const call = calls.find(
-        item => item.method === 'inquireBill'
-    );
+    const call = calls.find(item => item.method === 'inquireBill');
 
-    assert.deepEqual(
-        call.args,
-        ['ElectroCo', inputData]
-    );
+    assert.deepEqual(call.args, ['ElectroCo', inputData]);
 });
 
 test('Index - sendPayment forwards arguments and result', async () => {
@@ -529,16 +508,11 @@ test('Index - sendPayment forwards arguments and result', async () => {
         amount: 100
     };
 
-    const result = await billerIntegration.sendPayment(
-        10,
-        paymentData
-    );
+    const result = await billerIntegration.sendPayment(10, paymentData);
 
     assert.equal(result, 'sendPayment-result');
 
-    const call = calls.find(
-        item => item.method === 'sendPayment'
-    );
+    const call = calls.find(item => item.method === 'sendPayment');
 
     assert.deepEqual(call.args, [10, paymentData]);
 });
@@ -559,9 +533,7 @@ test('Index - retryPayment forwards all arguments and result', async () => {
 
     assert.equal(result, 'retryPayment-result');
 
-    const call = calls.find(
-        item => item.method === 'retryPayment'
-    );
+    const call = calls.find(item => item.method === 'retryPayment');
 
     assert.deepEqual(call.args, [10, paymentData, 3]);
 });
@@ -581,14 +553,9 @@ test('Index - handleCallback forwards arguments and result', async () => {
 
     assert.equal(result, 'handleCallback-result');
 
-    const call = calls.find(
-        item => item.method === 'handleCallback'
-    );
+    const call = calls.find(item => item.method === 'handleCallback');
 
-    assert.deepEqual(
-        call.args,
-        ['ElectroCo', callbackData]
-    );
+    assert.deepEqual(call.args, ['ElectroCo', callbackData]);
 });
 
 test('Index - createBatchFile forwards arguments and result', async () => {
@@ -603,9 +570,7 @@ test('Index - createBatchFile forwards arguments and result', async () => {
 
     assert.equal(result, 'createBatchFile-result');
 
-    const call = calls.find(
-        item => item.method === 'createBatchFile'
-    );
+    const call = calls.find(item => item.method === 'createBatchFile');
 
     assert.deepEqual(call.args, [payments]);
 });
@@ -622,9 +587,7 @@ test('Index - processBatchResult forwards arguments and result', async () => {
 
     assert.equal(result, 'processBatchResult-result');
 
-    const call = calls.find(
-        item => item.method === 'processBatchResult'
-    );
+    const call = calls.find(item => item.method === 'processBatchResult');
 
     assert.deepEqual(call.args, [resultData]);
 });
@@ -652,9 +615,7 @@ test('Index - createReconciliation forwards arguments and result', async () => {
 
     assert.equal(result, 'createReconciliation-result');
 
-    const call = calls.find(
-        item => item.method === 'createReconciliation'
-    );
+    const call = calls.find(item => item.method === 'createReconciliation');
 
     assert.deepEqual(
         call.args,
@@ -670,9 +631,7 @@ test('Index - getReconciliationReport forwards argument and result', async () =>
 
     assert.equal(result, 'getReconciliationReport-result');
 
-    const call = calls.find(
-        item => item.method === 'getReconciliationReport'
-    );
+    const call = calls.find(item => item.method === 'getReconciliationReport');
 
     assert.deepEqual(call.args, [10]);
 });
@@ -685,9 +644,7 @@ test('Index - getReconciliation forwards argument and result', async () => {
 
     assert.equal(result, 'getReconciliation-result');
 
-    const call = calls.find(
-        item => item.method === 'getReconciliation'
-    );
+    const call = calls.find(item => item.method === 'getReconciliation');
 
     assert.deepEqual(call.args, [10]);
 });
@@ -701,9 +658,7 @@ test('Index - getAllReconciliations forwards result', async () => {
     assert.equal(result, 'getAllReconciliations-result');
 
     assert.ok(
-        calls.some(
-            call => call.method === 'getAllReconciliations'
-        )
+        calls.some(call => call.method === 'getAllReconciliations')
     );
 });
 
@@ -715,9 +670,7 @@ test('Index - getReconciliationsByBiller forwards argument and result', async ()
 
     assert.equal(result, 'getReconciliationsByBiller-result');
 
-    const call = calls.find(
-        item => item.method === 'getReconciliationsByBiller'
-    );
+    const call = calls.find(item => item.method === 'getReconciliationsByBiller');
 
     assert.deepEqual(call.args, [5]);
 });

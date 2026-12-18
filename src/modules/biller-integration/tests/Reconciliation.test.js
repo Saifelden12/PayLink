@@ -146,12 +146,14 @@ function createMocks() {
         {
             paymentId: 1,
             amount: 100,
-            billerReference: 'REF-001'
+            billerReference: 'REF-001',
+            status: 'Completed'
         },
         {
             paymentId: 2,
             amount: 200,
-            billerReference: 'REF-002'
+            billerReference: 'REF-002',
+            status: 'Completed'
         }
     ];
 
@@ -574,8 +576,8 @@ test('UseCases - creates reconciliation successfully', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 },
-            { billerReference: 'REF-002', amount: 200 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' },
+            { billerReference: 'REF-002', amount: 200, status: 'SUCCESS' }
         ]
     );
 
@@ -599,8 +601,8 @@ test('UseCases - rejects duplicate settlement references', async () => {
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { billerReference: 'REF-001', amount: 100 },
-            { billerReference: 'REF-001', amount: 100 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' },
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
         ]),
         /Duplicate billerReference in Settlement File/
     );
@@ -611,7 +613,7 @@ test('UseCases - rejects missing settlement reference', async () => {
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { amount: 100 }
+            { amount: 100, status: 'SUCCESS' }
         ]),
         /Missing billerReference in Settlement File/
     );
@@ -622,7 +624,7 @@ test('UseCases - rejects empty settlement reference', async () => {
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { billerReference: '   ', amount: 100 }
+            { billerReference: '   ', amount: 100, status: 'SUCCESS' }
         ]),
         /Missing billerReference in Settlement File/
     );
@@ -634,12 +636,13 @@ test('UseCases - rejects duplicate PayLink references', async () => {
     mock.payments.push({
         paymentId: 3,
         amount: 50,
-        billerReference: 'REF-001'
+        billerReference: 'REF-001',
+        status: 'Completed'
     });
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { billerReference: 'REF-001', amount: 100 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
         ]),
         /Duplicate billerReference in PayLink Payments/
     );
@@ -650,7 +653,7 @@ test('UseCases - rejects invalid settlement amount', async () => {
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { billerReference: 'REF-001', amount: -10 }
+            { billerReference: 'REF-001', amount: -10, status: 'SUCCESS' }
         ]),
         /Invalid settlement amount/
     );
@@ -661,7 +664,7 @@ test('UseCases - rejects non numeric settlement amount', async () => {
 
     await assert.rejects(
         mock.useCases.createReconciliation(1, '2026-12-16', [
-            { billerReference: 'REF-001', amount: 'invalid' }
+            { billerReference: 'REF-001', amount: 'invalid', status: 'SUCCESS' }
         ]),
         /Invalid settlement amount/
     );
@@ -674,8 +677,8 @@ test('UseCases - detects amount discrepancy', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 150 },
-            { billerReference: 'REF-002', amount: 200 }
+            { billerReference: 'REF-001', amount: 150, status: 'SUCCESS' },
+            { billerReference: 'REF-002', amount: 200, status: 'SUCCESS' }
         ]
     );
 
@@ -697,9 +700,9 @@ test('UseCases - detects settlement reference missing in PayLink', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 },
-            { billerReference: 'REF-002', amount: 200 },
-            { billerReference: 'REF-003', amount: 300 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' },
+            { billerReference: 'REF-002', amount: 200, status: 'SUCCESS' },
+            { billerReference: 'REF-003', amount: 300, status: 'SUCCESS' }
         ]
     );
 
@@ -720,7 +723,7 @@ test('UseCases - detects PayLink payment missing from settlement', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
         ]
     );
 
@@ -739,15 +742,16 @@ test('UseCases - detects PayLink payment without billerReference', async () => {
     mock.payments.push({
         paymentId: 3,
         amount: 50,
-        billerReference: null
+        billerReference: null,
+        status: 'Completed'
     });
 
     const result = await mock.useCases.createReconciliation(
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 },
-            { billerReference: 'REF-002', amount: 200 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' },
+            { billerReference: 'REF-002', amount: 200, status: 'SUCCESS' }
         ]
     );
 
@@ -769,8 +773,8 @@ test('UseCases - compares decimal amounts using cents', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 10.1 },
-            { billerReference: 'REF-002', amount: 200 }
+            { billerReference: 'REF-001', amount: 10.1, status: 'SUCCESS' },
+            { billerReference: 'REF-002', amount: 200, status: 'SUCCESS' }
         ]
     );
 
@@ -791,7 +795,7 @@ test('UseCases - saves items inside transaction', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
         ]
     );
 
@@ -813,7 +817,7 @@ test('UseCases - marks reconciliation as COMPLETED', async () => {
         1,
         '2026-12-16',
         [
-            { billerReference: 'REF-001', amount: 100 }
+            { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
         ]
     );
 
@@ -840,7 +844,7 @@ test('UseCases - rolls back when saving an item fails', async () => {
             1,
             '2026-12-16',
             [
-                { billerReference: 'REF-001', amount: 100 }
+                { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
             ]
         ),
         /Insert failed/
@@ -861,7 +865,7 @@ test('UseCases - marks reconciliation as FAILED when processing fails', async ()
             1,
             '2026-12-16',
             [
-                { billerReference: 'REF-001', amount: 100 }
+                { billerReference: 'REF-001', amount: 100, status: 'SUCCESS' }
             ]
         ),
         /Insert failed/
@@ -941,6 +945,111 @@ test('UseCases - gets reconciliations by biller', async () => {
         )
     );
 });
+
+// =====================================================
+// RECONCILIATION STATUS COMPARISON TESTS
+// =====================================================
+
+async function runStatusComparisonTest(
+    paymentStatus,
+    settlementStatus,
+    paymentAmount = 100,
+    settlementAmount = 100
+) {
+    const mock = createMocks();
+
+    mock.payments[0].amount = paymentAmount;
+    mock.payments[0].status = paymentStatus;
+
+    const result = await mock.useCases.createReconciliation(
+        1,
+        '2026-12-16',
+        [
+            {
+                billerReference: 'REF-001',
+                amount: settlementAmount,
+                status: settlementStatus
+            },
+            {
+                billerReference: 'REF-002',
+                amount: 200,
+                status: 'SUCCESS'
+            }
+        ]
+    );
+
+    return result.items.find(
+        item => item.billerReference === 'REF-001'
+    );
+}
+
+// Failed + Failed = MATCHED
+test(
+    'Reconciliation - Failed at both sides is MATCHED',
+    async () => {
+        const item = await runStatusComparisonTest(
+            'Failed',
+            'FAILED'
+        );
+
+        assert.equal(item.status, 'MATCHED');
+    }
+);
+
+// Failed + Success = DISCREPANCY
+test(
+    'Reconciliation - PayLink Failed and Biller Success is DISCREPANCY',
+    async () => {
+        const item = await runStatusComparisonTest(
+            'Failed',
+            'SUCCESS'
+        );
+
+        assert.equal(item.status, 'DISCREPANCY');
+    }
+);
+
+// Completed + Failed = DISCREPANCY
+test(
+    'Reconciliation - PayLink Completed and Biller Failed is DISCREPANCY',
+    async () => {
+        const item = await runStatusComparisonTest(
+            'Completed',
+            'FAILED'
+        );
+
+        assert.equal(item.status, 'DISCREPANCY');
+    }
+);
+
+// Completed + Success = MATCHED
+test(
+    'Reconciliation - Completed at both sides is MATCHED',
+    async () => {
+        const item = await runStatusComparisonTest(
+            'Completed',
+            'SUCCESS'
+        );
+
+        assert.equal(item.status, 'MATCHED');
+    }
+);
+
+// Same Status + Different Amount = DISCREPANCY
+test(
+    'Reconciliation - Same status with different amounts is DISCREPANCY',
+    async () => {
+        const item = await runStatusComparisonTest(
+            'Completed',
+            'SUCCESS',
+            100,
+            150
+        );
+
+        assert.equal(item.status, 'DISCREPANCY');
+        assert.equal(item.difference, 50);
+    }
+);
 
 // =====================================================
 // RECONCILIATION DATABASE TESTS

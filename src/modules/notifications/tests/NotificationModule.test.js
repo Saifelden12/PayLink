@@ -154,8 +154,6 @@ const poolMock = Promise.resolve({
     }
 });
 
-// Load actual NotificationDB using SQL mock.
-
 mockModule(configDBPath, {
     sql: sqlMock,
     pool: poolMock
@@ -254,6 +252,18 @@ test('Notification - rejects invalid status', () => {
         () => new Notification(validNotification({ status: 'UNKNOWN' })),
         { message: 'Invalid notification status' }
     );
+});
+
+test('Notification - accepts UNDELIVERED status', () => {
+    const notification = new Notification(
+        validNotification({
+            status: 'UNDELIVERED',
+            retryCount: 3
+        })
+    );
+
+    assert.equal(notification.status, 'UNDELIVERED');
+    assert.equal(notification.canRetry(), false);
 });
 
 test('Notification - rejects invalid retry count', () => {
@@ -798,8 +808,10 @@ test('UseCases - sendNotification retries failed sending until maximum attempts'
     );
 
     const originalSend = SMSNotification.prototype.send;
+    let attempts = 0;
 
     SMSNotification.prototype.send = async () => {
+        attempts++;
         throw new Error('Sending failed');
     };
 
@@ -809,8 +821,16 @@ test('UseCases - sendNotification retries failed sending until maximum attempts'
             notificationDBMock
         );
 
-        assert.equal(result.status, 'FAILED');
+        assert.equal(attempts, 4);
+        assert.equal(result.status, 'UNDELIVERED');
         assert.equal(result.retryCount, 3);
+
+        const saved = await notificationDBMock.getById(
+            created.notificationId
+        );
+
+        assert.equal(saved.status, 'UNDELIVERED');
+        assert.equal(saved.retryCount, 3);
     } finally {
         SMSNotification.prototype.send = originalSend;
     }
@@ -824,8 +844,12 @@ test('UseCases - sendNotification handles false channel result', async () => {
     );
 
     const originalSend = SMSNotification.prototype.send;
+    let attempts = 0;
 
-    SMSNotification.prototype.send = async () => false;
+    SMSNotification.prototype.send = async () => {
+        attempts++;
+        return false;
+    };
 
     try {
         const result = await notificationUseCases.sendNotification(
@@ -833,7 +857,8 @@ test('UseCases - sendNotification handles false channel result', async () => {
             notificationDBMock
         );
 
-        assert.equal(result.status, 'FAILED');
+        assert.equal(attempts, 4);
+        assert.equal(result.status, 'UNDELIVERED');
         assert.equal(result.retryCount, 3);
     } finally {
         SMSNotification.prototype.send = originalSend;

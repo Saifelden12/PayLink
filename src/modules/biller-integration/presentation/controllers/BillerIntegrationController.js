@@ -3,11 +3,9 @@ const BillerIntegrationUseCases = require(
     '../../business/use-cases/BillerIntegrationUseCases'
 );
 
-// Adapters
-const ElectroCoAdapter = require('../../business/classes/ElectroCoAdapter');
-const AquaCoAdapter = require('../../business/classes/AquaCoAdapter');
-const TopUpNetAdapter = require('../../business/classes/TopUpNetAdapter');
-const NetCoAdapter = require('../../business/classes/NetCoAdapter');
+const BillerAdapterFactory = require(
+    '../../business/classes/BillerAdapterFactory'
+);
 
 
 // Create Biller Integration Controller
@@ -17,32 +15,13 @@ const createBillerIntegrationController = (paymentUseCases) => {
         throw new Error('Payment Use Cases are required');
     }
 
-    // Create Adapters
-    const electroCoAdapter = new ElectroCoAdapter(
-        process.env.ELECTROCO_BASE_URL,
-        process.env.ELECTROCO_API_KEY
-    );
-
-    const aquaCoAdapter = new AquaCoAdapter(
-        process.env.AQUACO_BASE_URL,
-        process.env.AQUACO_API_KEY
-    );
-
-    const topUpNetAdapter = new TopUpNetAdapter(
-        process.env.TOPUPNET_BASE_URL,
-        process.env.TOPUPNET_API_KEY,
-        process.env.TOPUPNET_CALLBACK_URL
-    );
-
-    const netCoAdapter = new NetCoAdapter();
+    // Create Adapters Using Factory
+    const adapters = BillerAdapterFactory.createAll();
 
 
     // Create Biller Integration Use Cases
     const billerIntegrationUseCases = new BillerIntegrationUseCases({
-        electroCoAdapter,
-        aquaCoAdapter,
-        topUpNetAdapter,
-        netCoAdapter,
+        adapters,
         paymentUseCases
     });
 

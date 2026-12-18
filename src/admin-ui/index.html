@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PayLink Admin Dashboard</title>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar">
+            <div class="brand">
+                <div class="brand-logo">P</div>
+                <div>
+                    <strong>PayLink</strong>
+                    <small>Admin Console</small>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <span class="section-label">WORKSPACE</span>
+                <button class="nav-item active" data-page="dashboard">
+                    <span>▦</span> Dashboard
+                </button>
+            </div>
+
+            <div id="navigation"></div>
+
+            <div class="sidebar-bottom">
+                <div class="connection-indicator">
+                    <span class="status-dot" id="connectionDot"></span>
+                    <span id="connectionText">Checking API...</span>
+                </div>
+                <button class="nav-item" id="historyButton">
+                    <span>◷</span> Request History
+                </button>
+                <button class="nav-item" id="settingsButton">
+                    <span>⚙</span> Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="icon-button mobile-menu" id="menuButton">☰</button>
+                    <div>
+                        <div class="breadcrumb">PayLink / <span id="breadcrumb">Dashboard</span></div>
+                        <h1 id="pageTitle">Dashboard</h1>
+                    </div>
+                </div>
+
+                <div class="topbar-actions">
+                    <div class="api-address">
+                        <span class="status-dot" id="topConnectionDot"></span>
+                        <input id="baseUrlInput" type="url" value="http://localhost:5000"
+                               aria-label="API Base URL">
+                        <button class="small-button" id="saveBaseUrl">Connect</button>
+                    </div>
+                    <button class="icon-button" id="themeButton" title="Toggle theme">☾</button>
+                </div>
+            </header>
+
+            <section class="content" id="content">
+                <div class="loading">Loading dashboard...</div>
+            </section>
+        </main>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+    <aside class="drawer" id="historyDrawer">
+        <div class="drawer-header">
+            <div>
+                <h2>Request History</h2>
+                <p>Last 50 API requests</p>
+            </div>
+            <button class="icon-button" id="closeHistory">✕</button>
+        </div>
+        <div class="drawer-actions">
+            <button class="small-button danger-button" id="clearHistory">Clear history</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+    </aside>
+
+    <div class="modal-backdrop hidden" id="modalBackdrop">
+        <div class="modal" id="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">Settings</h2>
+                <button class="icon-button" id="closeModal">✕</button>
+            </div>
+            <div id="modalContent"></div>
+        </div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+</body>
+</html>

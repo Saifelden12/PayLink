@@ -1,31 +1,31 @@
 
 class BillerIntegrationUseCases {
     constructor({
-        electroCoAdapter,
-        aquaCoAdapter,
-        topUpNetAdapter,
-        netCoAdapter,
+        adapters,
         paymentUseCases
     }) {
-        this.adapters = {
-            ElectroCo: electroCoAdapter,
-            AquaCo: aquaCoAdapter,
-            TopUpNet: topUpNetAdapter,
-            NetCo: netCoAdapter
-        };
+        this.adapters = adapters;
 
         this.paymentUseCases = paymentUseCases;
+
+        // Prevent duplicate callbacks for the same payment
+        this.processingCallbacks = new Set();
 
         if (!paymentUseCases) {
             throw new Error('Payment Use Cases are required');
         }
 
-        for (const [name, adapter] of Object.entries(this.adapters)) {
+        if (!adapters || Object.keys(adapters).length === 0) {
+            throw new Error('Biller Adapters are required');
+        }
+
+        for (const [name, adapter] of Object.entries(adapters)) {
             if (!adapter) {
                 throw new Error(`${name} Adapter is required`);
             }
         }
     }
+
 
     // Get Adapter By Biller Name
     getAdapterByBillerName(billerName) {
@@ -159,7 +159,8 @@ class BillerIntegrationUseCases {
 
             await this.paymentUseCases.transitionPayment(
                 payment.paymentId,
-                'fail'
+                'fail',
+                result.message || result.errorCode
             );
 
             await this.paymentUseCases.transitionPayment(
@@ -246,36 +247,98 @@ class BillerIntegrationUseCases {
 
     // Handle Biller Callback
     async handleCallback(paymentId, callbackData) {
-        const payment = await this.getPaymentBiller(paymentId);
 
-        if (payment.status !== 'Unknown') {
-            throw new Error('Callback is only accepted for Unknown payments');
+        // Ignore duplicate callback while the payment is being processed
+        if (this.processingCallbacks.has(paymentId)) {
+            console.log(
+                `[BILLER INTEGRATION] Duplicate callback ignored for payment ${paymentId}`
+            );
+
+            return {
+                success: true,
+                ignored: true,
+                paymentId,
+                message: 'Duplicate callback ignored'
+            };
         }
 
-        if (callbackData.status === 'SUCCESS') {
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'complete'
-            );
-        } else if (callbackData.status === 'FAILED') {
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'fail'
-            );
+        // Lock this payment
+        this.processingCallbacks.add(paymentId);
 
-            await this.paymentUseCases.transitionPayment(
-                payment.paymentId,
-                'refund'
-            );
-        } else {
-            throw new Error('Invalid callback status');
+        try {
+            const payment = await this.getPaymentBiller(paymentId);
+
+            // Ignore callback if payment is already completed
+            if (payment.status === 'Completed') {
+                console.log(
+                    `[BILLER INTEGRATION] Callback ignored. Payment ${paymentId} is already completed`
+                );
+
+                return {
+                    success: true,
+                    ignored: true,
+                    paymentId: payment.paymentId,
+                    status: payment.status,
+                    message: 'Payment already completed'
+                };
+            }
+
+            // Accept callbacks only for payments sent to the biller
+            if (
+                payment.status !== 'SentToBiller' &&
+                payment.status !== 'Unknown'
+            ) {
+                throw new Error(
+                    `Callback cannot be processed for payment status: ${payment.status}`
+                );
+            }
+
+            if (!callbackData || !callbackData.status) {
+                throw new Error('Invalid callback data');
+            }
+
+            if (callbackData.status === 'SUCCESS') {
+
+                await this.paymentUseCases.transitionPayment(
+                    payment.paymentId,
+                    'complete'
+                );
+
+                console.log(
+                    `[BILLER INTEGRATION] Payment ${paymentId} completed successfully`
+                );
+
+            } else if (callbackData.status === 'FAILED') {
+
+                await this.paymentUseCases.transitionPayment(
+                    payment.paymentId,
+                    'fail'
+                );
+
+                await this.paymentUseCases.transitionPayment(
+                    payment.paymentId,
+                    'refund'
+                );
+
+                console.log(
+                    `[BILLER INTEGRATION] Payment ${paymentId} failed and refunded`
+                );
+
+            } else {
+                throw new Error('Invalid callback status');
+            }
+
+            return {
+                success: true,
+                ignored: false,
+                paymentId: payment.paymentId,
+                status: callbackData.status
+            };
+
+        } finally {
+            // Always release the lock
+            this.processingCallbacks.delete(paymentId);
         }
-
-        return {
-            success: true,
-            paymentId: payment.paymentId,
-            status: callbackData.status
-        };
     }
 
     // Create Batch File

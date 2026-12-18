@@ -43,11 +43,12 @@ module.exports = {
                 notificationDB
             ),
 
-        sendPaymentNotifications: (payment, templateName) =>
+        sendPaymentNotifications: (payment, templateName,reason) =>
             notificationUseCases.sendPaymentNotifications(
                 payment,
                 templateName,
-                notificationDB
+                notificationDB,
+                reason
             )
     }
 };

@@ -319,10 +319,12 @@ test('ElectroCo timeout - payment becomes Unknown, customer is notified, funds s
         // -------------------------------------------------
 
         const billerIntegration = new BillerIntegrationUseCases({
-            electroCoAdapter,
-            aquaCoAdapter: unusedAdapter,
-            topUpNetAdapter: unusedAdapter,
-            netCoAdapter: unusedAdapter,
+            adapters: {
+                ElectroCo: electroCoAdapter,
+                AquaCo: unusedAdapter,
+                TopUpNet: unusedAdapter,
+                NetCo: unusedAdapter
+            },
             paymentUseCases
         });
 

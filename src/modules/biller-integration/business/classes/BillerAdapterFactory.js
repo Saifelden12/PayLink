@@ -1,36 +1,34 @@
-const ElectroCoAdapter = require('./ElectroCoAdapter');
-const AquaCoAdapter = require('./AquaCoAdapter');
-const TopUpNetAdapter = require('./TopUpNetAdapter');
-const NetCoAdapter = require('./NetCoAdapter');
+
+const BillerRegistry = require('./BillerRegistry');
 
 class BillerAdapterFactory {
 
     static create(billerName) {
 
-        const adapters = {
-            ElectroCo: ElectroCoAdapter,
-            AquaCo: AquaCoAdapter,
-            TopUpNet: TopUpNetAdapter,
-            NetCo: NetCoAdapter
-        };
+        const config = BillerRegistry[billerName];
 
-        const Adapter = adapters[billerName];
-
-        if (!Adapter) {
+        if (!config) {
             throw new Error(`Unsupported Biller: ${billerName}`);
         }
 
-        const envPrefix = {
-            ElectroCo: 'ELECTROCO',
-            AquaCo: 'AQUACO',
-            TopUpNet: 'TOPUPNET',
-            NetCo: 'NETCO'
-        }[billerName];
+        const { adapter: Adapter, envPrefix } = config;
 
         const baseURL = process.env[`${envPrefix}_BASE_URL`];
         const apiKey = process.env[`${envPrefix}_API_KEY`];
 
         return new Adapter(baseURL, apiKey);
+    }
+
+    // Create All Registered Biller Adapters
+    static createAll() {
+
+        const adapters = {};
+
+        for (const billerName of Object.keys(BillerRegistry)) {
+            adapters[billerName] = this.create(billerName);
+        }
+
+        return adapters;
     }
 }
 

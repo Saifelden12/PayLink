@@ -114,6 +114,9 @@ const sendNotification = async (notificationId, notificationDB) => {
 
     while (true) {
 
+        let sent = false;
+
+        // Attempt to send notification
         try {
 
             const result = await sendThroughChannel(notification);
@@ -122,26 +125,43 @@ const sendNotification = async (notificationId, notificationDB) => {
                 throw new Error('Notification sending failed');
             }
 
-            notification.markAsSent();
+            sent = true;
 
         } catch (error) {
-
-            notification.markAsFailed();
+            sent = false;
         }
 
-        await notificationDB.update(notification);
+        // Sending succeeded
+        if (sent) {
 
-        if (notification.status === 'SENT') {
+            notification.markAsSent();
+
+            await notificationDB.update(notification);
+
             return notification;
         }
 
-        if (!notification.canRetry()) {
-            return notification;
-        }
-
-        notification.retry();
+        // Sending failed
+        notification.markAsFailed();
 
         await notificationDB.update(notification);
+
+        // Retry if attempts are still available
+        if (notification.canRetry()) {
+
+            notification.retry();
+
+            await notificationDB.update(notification);
+
+            continue;
+        }
+
+        // All attempts exhausted
+        notification.markAsUndelivered();
+
+        await notificationDB.update(notification);
+
+        return notification;
     }
 };
 

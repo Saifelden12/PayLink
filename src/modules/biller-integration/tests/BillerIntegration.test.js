@@ -75,6 +75,7 @@ function createMocks() {
         }
     });
 
+    // Keep the original mock names for existing tests.
     const adapters = {
         electroCoAdapter: createAdapter('ElectroCo'),
         aquaCoAdapter: createAdapter('AquaCo'),
@@ -82,8 +83,14 @@ function createMocks() {
         netCoAdapter: createAdapter('NetCo')
     };
 
+    // Pass adapters using the new dynamic Registry structure.
     const useCases = new BillerIntegrationUseCases({
-        ...adapters,
+        adapters: {
+            ElectroCo: adapters.electroCoAdapter,
+            AquaCo: adapters.aquaCoAdapter,
+            TopUpNet: adapters.topUpNetAdapter,
+            NetCo: adapters.netCoAdapter
+        },
         paymentUseCases
     });
 
@@ -105,10 +112,12 @@ function createMocks() {
 test('UseCases - constructor rejects missing paymentUseCases', () => {
     assert.throws(
         () => new BillerIntegrationUseCases({
-            electroCoAdapter: {},
-            aquaCoAdapter: {},
-            topUpNetAdapter: {},
-            netCoAdapter: {}
+            adapters: {
+                ElectroCo: {},
+                AquaCo: {},
+                TopUpNet: {},
+                NetCo: {}
+            }
         }),
         /Payment Use Cases are required/
     );
@@ -118,9 +127,12 @@ test('UseCases - constructor rejects missing adapter', () => {
     assert.throws(
         () => new BillerIntegrationUseCases({
             paymentUseCases: {},
-            electroCoAdapter: {},
-            aquaCoAdapter: {},
-            topUpNetAdapter: {}
+            adapters: {
+                ElectroCo: {},
+                AquaCo: {},
+                TopUpNet: {},
+                NetCo: null
+            }
         }),
         /NetCo Adapter is required/
     );
@@ -556,7 +568,7 @@ test('UseCases - handleCallback rejects payment not Unknown', async () => {
         () => useCases.handleCallback(101, {
             status: 'SUCCESS'
         }),
-        /Callback is only accepted/
+        /Callback cannot be processed for payment status: FundsHeld/
     );
 });
 
@@ -576,6 +588,7 @@ test('UseCases - handleCallback handles SUCCESS', async () => {
 
     assert.deepEqual(result, {
         success: true,
+        ignored: false,
         paymentId: 101,
         status: 'SUCCESS'
     });
@@ -704,9 +717,6 @@ test('UseCases - processBatchResult calls adapter', async () => {
 // =====================================================
 // 2. CONTROLLER TESTS
 // =====================================================
-
-// Controller creates its own UseCases instance.
-// We mock the UseCases prototype methods to isolate the controller.
 
 function createMockResponse() {
     return {

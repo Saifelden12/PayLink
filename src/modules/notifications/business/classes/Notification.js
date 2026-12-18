@@ -1,3 +1,4 @@
+
 class Notification {
 
     constructor({
@@ -24,7 +25,7 @@ class Notification {
             throw new Error('Notification message is required');
         }
 
-        if (!['PENDING', 'SENT', 'FAILED'].includes(status)) {
+        if (!['PENDING', 'SENT', 'FAILED', 'UNDELIVERED'].includes(status)) {
             throw new Error('Invalid notification status');
         }
 
@@ -43,8 +44,6 @@ class Notification {
         this.sentAt = sentAt;
     }
 
-
-    // Mark Notification As Sent
     markAsSent() {
 
         if (this.status !== 'PENDING') {
@@ -55,8 +54,6 @@ class Notification {
         this.sentAt = new Date();
     }
 
-
-    // Mark Notification As Failed
     markAsFailed() {
 
         if (this.status !== 'PENDING') {
@@ -66,16 +63,21 @@ class Notification {
         this.status = 'FAILED';
     }
 
+    markAsUndelivered() {
 
-    // Check If Notification Can Be Retried
+        if (this.status !== 'FAILED') {
+            throw new Error('Notification is not failed');
+        }
+
+        this.status = 'UNDELIVERED';
+    }
+
     canRetry() {
 
         return this.status === 'FAILED' &&
                this.retryCount < 3;
     }
 
-
-    // Retry Notification
     retry() {
 
         if (!this.canRetry()) {

@@ -8,20 +8,12 @@ const ReconciliationUseCases = require('./business/use-cases/ReconciliationUseCa
 const reconciliationDB = require('./database/ReconciliationDB');
 const reconciliationItemDB = require('./database/ReconciliationItemDB');
 
-
 // Adapters
-const adapters = {
-    ElectroCo: BillerAdapterFactory.create('ElectroCo'),
-    AquaCo: BillerAdapterFactory.create('AquaCo'),
-    TopUpNet: BillerAdapterFactory.create('TopUpNet'),
-    NetCo: BillerAdapterFactory.create('NetCo')
-};
-
+const adapters = BillerAdapterFactory.createAll();
 
 // Use Cases Instances
 let billerIntegrationUseCases = null;
 let reconciliationUseCases = null;
-
 
 // Initialize
 const initialize = (paymentUseCases) => {
@@ -32,10 +24,7 @@ const initialize = (paymentUseCases) => {
 
     // Initialize Biller Integration
     billerIntegrationUseCases = new BillerIntegrationUseCases({
-        electroCoAdapter: adapters.ElectroCo,
-        aquaCoAdapter: adapters.AquaCo,
-        topUpNetAdapter: adapters.TopUpNet,
-        netCoAdapter: adapters.NetCo,
+        adapters,
         paymentUseCases
     });
 
@@ -56,7 +45,6 @@ const initialize = (paymentUseCases) => {
     );
 };
 
-
 // Get Biller Integration Use Cases
 const getUseCases = () => {
 
@@ -67,7 +55,6 @@ const getUseCases = () => {
     return billerIntegrationUseCases;
 };
 
-
 // Get Reconciliation Use Cases
 const getReconciliationUseCases = () => {
 
@@ -77,7 +64,6 @@ const getReconciliationUseCases = () => {
 
     return reconciliationUseCases;
 };
-
 
 module.exports = {
 
@@ -101,7 +87,6 @@ module.exports = {
 
     processBatchResult: (resultData) =>
         getUseCases().processBatchResult(resultData),
-
 
     // Reconciliation
     createReconciliation: (billerId, date, settlementData) =>

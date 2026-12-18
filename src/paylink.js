@@ -2,18 +2,22 @@
 require('dotenv').config();
 
 const express = require('express');
+const path = require('path');
 const { connectDB } = require('./config/database');
-const notificationRoutes = require(
-    './modules/notifications/presentation/routes/notificationRoutes'
-);
 
 const app = express();
-app.use('/api/notifications', notificationRoutes);
 
 // ================= MIDDLEWARE =================
 
 app.use(express.json());
 
+// ================= NOTIFICATION ROUTES =================
+
+const notificationRoutes = require(
+    './modules/notifications/presentation/routes/notificationRoutes'
+);
+
+app.use('/api/notifications', notificationRoutes);
 
 // ================= MODULE COMPOSITION =================
 
@@ -32,7 +36,6 @@ accountsWallet.initializePaymentService(
 billerIntegration.initialize(
     paymentProcessing.payment
 );
-
 
 // ================= ACCOUNTS WALLET ROUTES =================
 
@@ -71,22 +74,14 @@ const walletRoutes = require(
     './modules/accounts-wallet/presentation/routes/WalletRoutes'
 );
 
-
 // Register Accounts Wallet Routes
 app.use('/api/admins', adminRoutes);
-
 app.use('/api/agents', agentRoutes);
-
 app.use('/api/customers', customerRoutes);
-
 app.use('/api/ledger-entries', ledgerEntryRoutes);
-
 app.use('/api/refunds', refundRoutes);
-
 app.use('/api/support-employees', supportEmployeeRoutes);
-
 app.use('/api/wallets', walletRoutes);
-
 
 // ================= BILLER CATALOG ROUTES =================
 
@@ -103,11 +98,8 @@ const requiredFieldRoutes = require(
 );
 
 app.use('/api/billers', billerRoutes);
-
 app.use('/api/biller-services', billerServiceRoutes);
-
 app.use('/api/required-fields', requiredFieldRoutes);
-
 
 // ================= PAYMENT PROCESSING ROUTES =================
 
@@ -116,7 +108,6 @@ const paymentRoutes = require(
 );
 
 app.use('/api/payments', paymentRoutes);
-
 
 // ================= BILLER INTEGRATION COMPOSITION =================
 
@@ -145,7 +136,6 @@ const billerIntegrationRoutes =
 // Register Routes
 app.use('/api/biller-integration', billerIntegrationRoutes);
 
-
 // ================= RECONCILIATION ROUTES =================
 
 // Controller
@@ -173,7 +163,6 @@ const reconciliationRoutes =
 // Register Routes
 app.use('/api/reconciliations', reconciliationRoutes);
 
-
 // ================= FEES AND COMMISSIONS ROUTES =================
 
 const feeRoutes = require(
@@ -185,9 +174,7 @@ const commissionRoutes = require(
 );
 
 app.use('/api/fees', feeRoutes);
-
 app.use('/api/commissions', commissionRoutes);
-
 
 // ================= HEALTH CHECK =================
 
@@ -198,6 +185,11 @@ app.get('/health', (req, res) => {
     });
 });
 
+// ================= FRONTEND STATIC FILES =================
+
+const frontendPath = path.join(__dirname, 'admin-ui');
+
+app.use(express.static(frontendPath));
 
 // ================= 404 HANDLER =================
 
@@ -206,7 +198,6 @@ app.use((req, res) => {
         message: `Route not found: ${req.method} ${req.originalUrl}`
     });
 });
-
 
 // ================= ERROR HANDLER =================
 
@@ -218,7 +209,6 @@ app.use((err, req, res, next) => {
     });
 });
 
-
 // ================= START SERVER =================
 
 const PORT = process.env.PORT || 5000;
@@ -229,6 +219,7 @@ const startServer = async () => {
 
         app.listen(PORT, () => {
             console.log(`PayLink is running on port ${PORT}`);
+            console.log(`Admin Dashboard: http://localhost:${PORT}`);
         });
 
     } catch (error) {
