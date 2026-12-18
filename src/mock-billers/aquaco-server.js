@@ -1,3 +1,4 @@
+
 const express = require('express');
 
 const app = express();
@@ -111,14 +112,29 @@ app.post(BASE_PATH, async (req, res) => {
 
     // Payment
     if (xml.includes('<PayBill>')) {
+        const accountNumber = getTagValue(xml, 'AccountNumber');
         const billReference = getTagValue(xml, 'BillReference');
+
         const paymentAmount = Number(
             getTagValue(xml, 'PaymentAmount')
         );
+
         const transactionReference = getTagValue(
             xml,
             'TransactionReference'
         );
+
+        if (!accountNumber) {
+            return sendXML(res, 400, `
+                <soap:Envelope>
+                    <soap:Body>
+                        <Error>
+                            <ErrorCode>MISSING_ACCOUNT_NUMBER</ErrorCode>
+                        </Error>
+                    </soap:Body>
+                </soap:Envelope>
+            `);
+        }
 
         if (
             !billReference ||

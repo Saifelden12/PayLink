@@ -39,6 +39,7 @@ const paymentData = {
     billerReference: 'BILL-100',
     amount: 100,
     billAmount: 150,
+    accountNumber: 'ACCOUNT-123',
     meterNumber: 'METER-123',
     phoneNumber: '01012345678'
 };

@@ -426,18 +426,19 @@ test(
             // -------------------------------------------------
 
             const paymentData = {
-                customerId: 'CUSTOMER-AQUA-001',
-                walletId: 'WALLET-AQUA-001',
-                serviceId: 'WATER',
-                agentId: null,
-                type: 'BILL_PAYMENT',
-                idempotencyKey: 'IDEMPOTENCY-AQUA-REJECT-001',
-                amount: 100,
-                billAmount: 150,
-                billerReference: 'AQUA-BILL-001',
-                paymentId: 'PAY-AQUA-REJECT-001',
-                billerName: 'AquaCo'
-            };
+    customerId: 'CUSTOMER-AQUA-001',
+    walletId: 'WALLET-AQUA-001',
+    serviceId: 'WATER',
+    agentId: null,
+    type: 'BILL_PAYMENT',
+    idempotencyKey: 'IDEMPOTENCY-AQUA-REJECT-001',
+    amount: 100,
+    billAmount: 150,
+    accountNumber: 'ACCOUNT-AQUA-001',
+    billerReference: 'AQUA-BILL-001',
+    paymentId: 'PAY-AQUA-REJECT-001',
+    billerName: 'AquaCo'
+};
 
             const result = await paymentUseCases.createPayment(
                 paymentData

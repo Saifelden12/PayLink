@@ -11,6 +11,17 @@ class AquaCoAdapter extends BillerAdapter {
 
     async inquireBill(accountNumber) {
         try {
+            if (!accountNumber) {
+                return {
+                    success: false,
+                    status: 'FAILED',
+                    paymentReference: null,
+                    billerReference: null,
+                    message: 'Account number is required',
+                    errorCode: 'MISSING_ACCOUNT_NUMBER'
+                };
+            }
+
             const xmlRequest = `
                 <?xml version="1.0" encoding="UTF-8"?>
                 <soap:Envelope>
@@ -106,6 +117,17 @@ class AquaCoAdapter extends BillerAdapter {
 
     async sendPayment(paymentData) {
         try {
+            if (!paymentData.accountNumber) {
+                return {
+                    success: false,
+                    status: 'FAILED',
+                    paymentReference: paymentData.paymentId,
+                    billerReference: paymentData.billerReference,
+                    message: 'Account number is required',
+                    errorCode: 'MISSING_ACCOUNT_NUMBER'
+                };
+            }
+
             if (paymentData.amount > paymentData.billAmount) {
                 return {
                     success: false,
@@ -122,6 +144,7 @@ class AquaCoAdapter extends BillerAdapter {
                 <soap:Envelope>
                     <soap:Body>
                         <PayBill>
+                            <AccountNumber>${paymentData.accountNumber}</AccountNumber>
                             <BillReference>${paymentData.billerReference}</BillReference>
                             <PaymentAmount>${paymentData.amount}</PaymentAmount>
                             <TransactionReference>${paymentData.paymentId}</TransactionReference>
