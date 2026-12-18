@@ -1,6 +1,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 
 const BillerAdapter = require('../business/classes/BillerAdapter');
 const AquaCoAdapter = require('../business/classes/AquaCoAdapter');
@@ -302,18 +303,31 @@ test('AquaCoAdapter Tests', async (t) => {
 });
 
 // =====================================================
-// ElectroCoAdapter Tests
+// ElectroCoAdapter Tests - API V2
 // =====================================================
 
 test('ElectroCoAdapter Tests', async (t) => {
+    const SECRET_KEY = 'mock-secret';
+
     const adapter = new ElectroCoAdapter(
         'https://electroco.test',
-        'electro-key'
+        'electro-key',
+        SECRET_KEY
     );
+
+    const expectedSignature = (method, path, body = '') => {
+        const payload = `${method}\n${path}\n${body}`;
+
+        return crypto
+            .createHmac('sha256', SECRET_KEY)
+            .update(payload)
+            .digest('hex');
+    };
 
     await t.test('constructor should set provided configuration', () => {
         assert.equal(adapter.baseURL, 'https://electroco.test');
         assert.equal(adapter.apiKey, 'electro-key');
+        assert.equal(adapter.secretKey, SECRET_KEY);
     });
 
     await t.test('constructor should use default configuration', () => {
@@ -325,6 +339,64 @@ test('ElectroCoAdapter Tests', async (t) => {
         );
 
         assert.equal(defaultAdapter.apiKey, 'mock-key');
+
+        assert.equal(
+            defaultAdapter.secretKey,
+            process.env.ELECTROCO_API_SECRET || 'mock-secret'
+        );
+    });
+
+    await t.test('generateSignature should generate valid HMAC SHA256', () => {
+        const body = '{"meter_id":"METER-123"}';
+
+        const signature = adapter.generateSignature(
+            'POST',
+            '/payments',
+            body
+        );
+
+        assert.equal(
+            signature,
+            expectedSignature('POST', '/payments', body)
+        );
+
+        assert.match(signature, /^[a-f0-9]{64}$/);
+    });
+
+    await t.test('getHeaders should include authentication and signature', () => {
+        const body = '{"meter_id":"METER-123"}';
+
+        const headers = adapter.getHeaders(
+            'POST',
+            '/payments',
+            body
+        );
+
+        assert.equal(headers.Authorization, 'Bearer electro-key');
+        assert.equal(headers['Content-Type'], 'application/json');
+
+        assert.equal(
+            headers['X-ElectroCo-Signature'],
+            expectedSignature('POST', '/payments', body)
+        );
+    });
+
+    await t.test('getSignaturePath should include base URL path', () => {
+        const adapterWithBasePath = new ElectroCoAdapter(
+            'https://electroco.test/electroco',
+            'electro-key',
+            SECRET_KEY
+        );
+
+        assert.equal(
+            adapterWithBasePath.getSignaturePath('/payments'),
+            '/electroco/payments'
+        );
+
+        assert.equal(
+            adapterWithBasePath.getSignaturePath('/bills/METER-123'),
+            '/electroco/bills/METER-123'
+        );
     });
 
     await t.test('inquireBill should return successful inquiry', async (t) => {
@@ -340,11 +412,18 @@ test('ElectroCoAdapter Tests', async (t) => {
                 'Bearer electro-key'
             );
 
+            assert.equal(
+                options.headers['X-ElectroCo-Signature'],
+                expectedSignature('GET', '/bills/METER-123')
+            );
+
             return mockResponse({
                 json: {
-                    billReference: 'ELECTRO-REF',
-                    amount: '300',
-                    customerName: 'Test Customer'
+                    meter_id: 'METER-123',
+                    bill_reference: 'ELECTRO-REF',
+                    amount_in_piasters: 30000,
+                    customer_name: 'Test Customer',
+                    status: 'valid'
                 }
             });
         });
@@ -356,24 +435,38 @@ test('ElectroCoAdapter Tests', async (t) => {
         assert.equal(result.billerReference, 'ELECTRO-REF');
         assert.equal(result.amount, 300);
         assert.equal(result.customerName, 'Test Customer');
+        assert.equal(result.paymentReference, null);
+        assert.equal(result.errorCode, null);
     });
 
     await t.test('inquireBill should encode meter number', async (t) => {
-        mockFetch(t, async (url) => {
+        mockFetch(t, async (url, options) => {
             assert.equal(
                 url,
                 'https://electroco.test/bills/METER%20123'
             );
 
+            assert.equal(
+                options.headers['X-ElectroCo-Signature'],
+                expectedSignature('GET', '/bills/METER%20123')
+            );
+
             return mockResponse({
                 json: {
-                    billReference: 'REF',
-                    amount: 100
+                    meter_id: 'METER 123',
+                    bill_reference: 'REF',
+                    amount_in_piasters: 10000,
+                    customer_name: 'Test Customer',
+                    status: 'valid'
                 }
             });
         });
 
-        await adapter.inquireBill('METER 123');
+        const result = await adapter.inquireBill('METER 123');
+
+        assert.equal(result.success, true);
+        assert.equal(result.amount, 100);
+        assert.equal(result.billerReference, 'REF');
     });
 
     await t.test('inquireBill should handle HTTP failure', async (t) => {
@@ -382,7 +475,7 @@ test('ElectroCoAdapter Tests', async (t) => {
             status: 404,
             json: {
                 message: 'Bill not found',
-                errorCode: 'NOT_FOUND'
+                error_code: 'NOT_FOUND'
             }
         }));
 
@@ -418,6 +511,19 @@ test('ElectroCoAdapter Tests', async (t) => {
         assert.equal(result.errorCode, 'TIMEOUT');
     });
 
+    await t.test('inquireBill should handle AbortError', async (t) => {
+        mockFetch(t, async () => {
+            const error = new Error('Aborted');
+            error.name = 'AbortError';
+            throw error;
+        });
+
+        const result = await adapter.inquireBill('METER-123');
+
+        assert.equal(result.status, 'UNKNOWN');
+        assert.equal(result.errorCode, 'TIMEOUT');
+    });
+
     await t.test('inquireBill should rethrow unexpected errors', async (t) => {
         mockFetch(t, async () => {
             throw networkError();
@@ -436,14 +542,23 @@ test('ElectroCoAdapter Tests', async (t) => {
 
             const body = JSON.parse(options.body);
 
-            assert.equal(body.meterNumber, 'METER-123');
-            assert.equal(body.amount, 100);
-            assert.equal(body.reference, 100);
+            assert.equal(body.meter_id, 'METER-123');
+            assert.equal(body.amount_in_piasters, 10000);
+            assert.equal(body.reference_id, 100);
+
+            assert.equal(body.meterNumber, undefined);
+            assert.equal(body.amount, undefined);
+            assert.equal(body.reference, undefined);
+
+            assert.equal(
+                options.headers['X-ElectroCo-Signature'],
+                expectedSignature('POST', '/payments', options.body)
+            );
 
             return mockResponse({
                 json: {
                     status: 'success',
-                    transactionId: 'TX-100'
+                    transaction_id: 'TX-100'
                 }
             });
         });
@@ -454,6 +569,52 @@ test('ElectroCoAdapter Tests', async (t) => {
         assert.equal(result.status, 'SUCCESS');
         assert.equal(result.paymentReference, 100);
         assert.equal(result.billerReference, 'TX-100');
+        assert.equal(result.errorCode, null);
+    });
+
+    await t.test('sendPayment should convert pounds to piasters', async (t) => {
+        mockFetch(t, async (url, options) => {
+            const body = JSON.parse(options.body);
+
+            assert.equal(body.amount_in_piasters, 10000);
+
+            return mockResponse({
+                json: {
+                    status: 'success',
+                    transaction_id: 'TX-100'
+                }
+            });
+        });
+
+        const result = await adapter.sendPayment({
+            ...paymentData,
+            amount: 100
+        });
+
+        assert.equal(result.success, true);
+    });
+
+    await t.test('sendPayment should round converted amount to integer piasters', async (t) => {
+        mockFetch(t, async (url, options) => {
+            const body = JSON.parse(options.body);
+
+            assert.equal(body.amount_in_piasters, 10001);
+            assert.equal(Number.isInteger(body.amount_in_piasters), true);
+
+            return mockResponse({
+                json: {
+                    status: 'success',
+                    transaction_id: 'TX-101'
+                }
+            });
+        });
+
+        const result = await adapter.sendPayment({
+            ...paymentData,
+            amount: 100.01
+        });
+
+        assert.equal(result.success, true);
     });
 
     await t.test('sendPayment should handle HTTP failure', async (t) => {
@@ -462,8 +623,8 @@ test('ElectroCoAdapter Tests', async (t) => {
             status: 400,
             json: {
                 message: 'Rejected',
-                errorCode: 'INVALID_PAYMENT',
-                transactionId: 'TX-ERR'
+                error_code: 'INVALID_PAYMENT',
+                transaction_id: 'TX-ERR'
             }
         }));
 
@@ -479,7 +640,7 @@ test('ElectroCoAdapter Tests', async (t) => {
             json: {
                 status: 'failed',
                 message: 'Payment declined',
-                errorCode: 'DECLINED'
+                error_code: 'DECLINED'
             }
         }));
 
@@ -514,6 +675,19 @@ test('ElectroCoAdapter Tests', async (t) => {
         assert.equal(result.errorCode, 'TIMEOUT');
         assert.equal(result.paymentReference, 100);
         assert.equal(result.billerReference, null);
+    });
+
+    await t.test('sendPayment should handle AbortError', async (t) => {
+        mockFetch(t, async () => {
+            const error = new Error('Aborted');
+            error.name = 'AbortError';
+            throw error;
+        });
+
+        const result = await adapter.sendPayment(paymentData);
+
+        assert.equal(result.status, 'UNKNOWN');
+        assert.equal(result.errorCode, 'TIMEOUT');
     });
 
     await t.test('sendPayment should rethrow unexpected errors', async (t) => {
@@ -999,6 +1173,7 @@ test('BillerAdapterFactory Tests', async (t) => {
     const originalEnv = {
         ELECTROCO_BASE_URL: process.env.ELECTROCO_BASE_URL,
         ELECTROCO_API_KEY: process.env.ELECTROCO_API_KEY,
+        ELECTROCO_API_SECRET: process.env.ELECTROCO_API_SECRET,
         AQUACO_BASE_URL: process.env.AQUACO_BASE_URL,
         AQUACO_API_KEY: process.env.AQUACO_API_KEY,
         TOPUPNET_BASE_URL: process.env.TOPUPNET_BASE_URL,
@@ -1020,12 +1195,14 @@ test('BillerAdapterFactory Tests', async (t) => {
     await t.test('create should return ElectroCoAdapter', () => {
         process.env.ELECTROCO_BASE_URL = 'https://electro.test';
         process.env.ELECTROCO_API_KEY = 'electro-key';
+        process.env.ELECTROCO_API_SECRET = 'factory-secret';
 
         const adapter = BillerAdapterFactory.create('ElectroCo');
 
         assert.ok(adapter instanceof ElectroCoAdapter);
         assert.equal(adapter.baseURL, 'https://electro.test');
         assert.equal(adapter.apiKey, 'electro-key');
+        assert.equal(adapter.secretKey, 'factory-secret');
     });
 
     await t.test('create should return AquaCoAdapter', () => {
