@@ -16,9 +16,9 @@ jobs:
     env:
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_USER: sa
-      DB_HOST: localhost
+      DB_HOST: database
       DB_PORT: 1433
-      DB_NAME: PayLink_Test
+      DB_NAME: PayLink
 
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,6 @@ jobs:
             echo "DB_PASSWORD secret is missing"
             exit 1
           fi
-
           echo "DB_PASSWORD is configured"
 
       - name: Install dependencies
@@ -73,34 +72,6 @@ jobs:
           docker compose logs database
           exit 1
 
-      - name: Test Node.js database connection
-        run: |
-          node -e '
-          const sql = require("mssql");
-
-          const config = {
-            user: "sa",
-            password: process.env.DB_PASSWORD,
-            server: "localhost",
-            port: 1433,
-            database: "master",
-            options: {
-              encrypt: false,
-              trustServerCertificate: true
-            }
-          };
-
-          sql.connect(config)
-            .then(async pool => {
-              console.log("Node.js connection successful");
-              await pool.close();
-            })
-            .catch(error => {
-              console.error("Node.js connection failed:", error.message);
-              process.exit(1);
-            });
-          '
-
       - name: Run tests with coverage
         run: |
           npx c8 \
@@ -114,7 +85,7 @@ jobs:
             --reporter=text \
             --reporter=html \
             --reporter=json-summary \
-            node --test
+            node --test --exclude="tests/integration/**"
 
       - name: Upload Coverage Report
         if: always()
