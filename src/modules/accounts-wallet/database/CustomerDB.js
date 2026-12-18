@@ -17,7 +17,7 @@ const createUser = async () => {
 
 // Create Customer
 const createCustomer = async (customer) => {
-     await pool.request()
+      const result = await pool.request()
         .input('userId', sql.Int, customer.userId)
         .input('name', sql.VarChar(100), customer.name)
         .input('phone', sql.VarChar(20), customer.phone)
@@ -31,6 +31,7 @@ const createCustomer = async (customer) => {
                 verificationLevel,
                 status
             )
+                OUTPUT INSERTED.*
             VALUES (
                 @userId,
                 @name,
@@ -39,6 +40,7 @@ const createCustomer = async (customer) => {
                 @status
             );
         `);
+        return result.recordset[0] || null;
 };
 
 

@@ -4,9 +4,9 @@ const sql = require('mssql');
 const config = {
     user: 'sa',
     password: process.env.DB_PASSWORD,
-    server: 'database',
+    server: process.env.DB_HOST || 'database',
     port: 1433,
-    database: 'PayLink',
+    database: process.env.DB_NAME || 'PayLink',
 
     options: {
         encrypt: false,
@@ -31,10 +31,16 @@ const connectDB = async () => {
         throw error;
     }
 };
+const closeDB = async () => {
+    if (pool.connected) {
+        await pool.close();
+    }
+};
 
 
 module.exports = {
     sql,
     pool,
-    connectDB
+    connectDB,
+    closeDB
 };

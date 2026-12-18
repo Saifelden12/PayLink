@@ -1,5 +1,5 @@
 
-@startuml PayLink_ER_Diagram
+@startuml PayLink_ERD
 
 hide circle
 skinparam linetype ortho
@@ -9,13 +9,21 @@ skinparam entity {
     BorderColor #444444
 }
 
-' ================ ENTITIES ================
+' ================= USERS =================
+
+entity Users {
+    * userId : INT <<PK>>
+    --
+    userType : VARCHAR
+}
 
 entity Customer {
     * customerId : INT <<PK>>
     --
+    userId : INT <<FK, UQ>>
+    userType : VARCHAR
     name : VARCHAR
-    phone : VARCHAR
+    phone : VARCHAR <<UQ>>
     verificationLevel : VARCHAR
     status : VARCHAR
 }
@@ -23,6 +31,8 @@ entity Customer {
 entity Agent {
     * agentId : INT <<PK>>
     --
+    userId : INT <<FK, UQ>>
+    userType : VARCHAR
     name : VARCHAR
     shopName : VARCHAR
 }
@@ -39,22 +49,16 @@ entity SupportEmployee {
     name : VARCHAR
 }
 
+' ================= WALLET =================
+
 entity Wallet {
     * walletId : INT <<PK>>
     --
-    customerId : INT <<FK, UNIQUE>>
+    userId : INT <<FK, UQ>>
     currency : VARCHAR
 }
 
-entity LedgerEntry {
-    * entryId : INT <<PK>>
-    --
-    walletId : INT <<FK>>
-    paymentId : INT <<FK, NULL>>
-    amount : DECIMAL
-    type : VARCHAR
-    date : DATETIME
-}
+' ================= BILLER CATALOG =================
 
 entity Biller {
     * billerId : INT <<PK>>
@@ -70,23 +74,62 @@ entity BillerService {
     billerId : INT <<FK>>
     adminId : INT <<FK>>
     name : VARCHAR
-    requiredFields : TEXT
+    minAmount : DECIMAL
+    maxAmount : DECIMAL
+    status : VARCHAR
 }
+
+entity ServiceRequiredField {
+    * fieldId : INT <<PK>>
+    --
+    serviceId : INT <<FK>>
+    fieldName : VARCHAR
+    fieldType : VARCHAR
+    validationRule : VARCHAR
+    isRequired : BIT
+}
+
+' ================= PAYMENT =================
 
 entity Payment {
     * paymentId : INT <<PK>>
     --
     customerId : INT <<FK>>
-    serviceId : INT <<FK>>
+    walletId : INT <<FK>>
+    serviceId : INT <<FK, NULL>>
     agentId : INT <<FK, NULL>>
-    reconciliationId : INT <<FK, NULL>>
+    fee : DECIMAL
+    type : VARCHAR
+    idempotencyKey : VARCHAR <<UQ>>
     billerReference : VARCHAR
     amount : DECIMAL
-    fee : DECIMAL
     totalAmount : DECIMAL
     status : VARCHAR
-    date : DATETIME
+    date : DATETIME2
 }
+
+entity WalletHold {
+    * holdId : INT <<PK>>
+    --
+    walletId : INT <<FK>>
+    paymentId : INT <<FK, UQ>>
+    amount : DECIMAL
+    status : VARCHAR
+    createdAt : DATETIME2
+    releasedAt : DATETIME2
+}
+
+entity LedgerEntry {
+    * entryId : INT <<PK>>
+    --
+    walletId : INT <<FK>>
+    paymentId : INT <<FK, NULL>>
+    amount : DECIMAL
+    type : VARCHAR
+    date : DATETIME2
+}
+
+' ================= REFUNDS & COMMISSIONS =================
 
 entity Refund {
     * refundId : INT <<PK>>
@@ -95,28 +138,50 @@ entity Refund {
     customerId : INT <<FK>>
     employeeId : INT <<FK, NULL>>
     amount : DECIMAL
-    reason : TEXT
+    reason : VARCHAR
     status : VARCHAR
 }
 
 entity Commission {
     * commissionId : INT <<PK>>
     --
-    paymentId : INT <<FK, UNIQUE>>
+    paymentId : INT <<FK, UQ>>
     agentId : INT <<FK>>
     amount : DECIMAL
 }
 
-entity AuditLog {
-    * logId : INT <<PK>>
+' ================= FEE CONFIGURATION =================
+
+entity FeeConfiguration {
+    * feeConfigId : INT <<PK>>
     --
-    paymentId : INT <<FK, NULL>>
-    adminId : INT <<FK, NULL>>
-    employeeId : INT <<FK, NULL>>
-    customerId : INT <<FK, NULL>>
-    action : VARCHAR
-    date : DATETIME
+    serviceId : INT <<FK>>
+    feeType : VARCHAR
+    fixedAmount : DECIMAL
+    percentage : DECIMAL
+    minFee : DECIMAL
+    maxFee : DECIMAL
+    isActive : BIT
+    effectiveFrom : DATETIME2
+    effectiveTo : DATETIME2
 }
+
+' ================= NOTIFICATIONS =================
+
+entity Notification {
+    * notificationId : INT <<PK>>
+    --
+    customerId : INT <<FK>>
+    paymentId : INT <<FK, NULL>>
+    type : VARCHAR
+    message : VARCHAR
+    status : VARCHAR
+    retryCount : INT
+    createdAt : DATETIME2
+    sentAt : DATETIME2
+}
+
+' ================= RECONCILIATION =================
 
 entity Reconciliation {
     * reconciliationId : INT <<PK>>
@@ -126,59 +191,84 @@ entity Reconciliation {
     status : VARCHAR
 }
 
+entity ReconciliationItem {
+    * itemId : INT <<PK>>
+    --
+    reconciliationId : INT <<FK>>
+    paymentId : INT <<FK, NULL>>
+    billerReference : VARCHAR
+    expectedAmount : DECIMAL
+    actualAmount : DECIMAL
+    status : VARCHAR
+    difference : DECIMAL
+}
+
+' ================= AUDIT =================
+
+entity AuditLog {
+    * logId : INT <<PK>>
+    --
+    paymentId : INT <<FK, NULL>>
+    adminId : INT <<FK, NULL>>
+    employeeId : INT <<FK, NULL>>
+    customerId : INT <<FK, NULL>>
+    action : VARCHAR
+    date : DATETIME2
+}
+
 entity CustomerStatusAction {
     * statusActionId : INT <<PK>>
     --
     customerId : INT <<FK>>
     employeeId : INT <<FK>>
     action : VARCHAR
-    date : DATETIME
+    date : DATETIME2
 }
 
-' ================ RELATIONSHIPS ================
+' ================= RELATIONSHIPS =================
 
-Customer ||--|| Wallet : owns
+Users ||--o| Customer
+Users ||--o| Agent
+Users ||--o| Wallet
 
-Wallet ||--o{ LedgerEntry : contains
+Admin ||--o{ Biller
+Admin ||--o{ BillerService
 
-Customer ||--o{ Payment : makes
+Biller ||--o{ BillerService
+BillerService ||--o{ ServiceRequiredField
+BillerService ||--o{ Payment
+BillerService ||--o{ FeeConfiguration
 
-Agent |o--o{ Payment : assists
+Customer ||--o{ Payment
+Agent |o--o{ Payment
+Wallet ||--o{ Payment
 
-Biller ||--|{ BillerService : provides
+Wallet ||--o{ WalletHold
+Payment ||--o| WalletHold
 
-BillerService ||--o{ Payment : receives
+Wallet ||--o{ LedgerEntry
+Payment |o--o{ LedgerEntry
 
-Payment ||--o{ LedgerEntry : creates
+Payment ||--o{ Refund
+Customer ||--o{ Refund
+SupportEmployee |o--o{ Refund
 
-Payment ||--o{ Refund : has
+Payment ||--o| Commission
+Agent ||--o{ Commission
 
-Customer ||--o{ Refund : creates
+Customer ||--o{ Notification
+Payment |o--o{ Notification
 
-SupportEmployee ||--o{ Refund : reviews
+Biller ||--o{ Reconciliation
+Reconciliation ||--o{ ReconciliationItem
+Payment |o--o{ ReconciliationItem
 
-Payment ||--o| Commission : generates
-
-Agent ||--|{ Commission : earns
-
-Admin ||--o{ Biller : adds / edits
-
-Admin ||--o{ BillerService : adds / edits
-
-Admin ||--o{ AuditLog : creates
-
-SupportEmployee ||--o{ AuditLog : creates
-
-Customer ||--o{ AuditLog : activities
-
-Payment ||--o{ AuditLog : generates
-
-Biller ||--o{ Reconciliation : has
-
-Reconciliation |o--o{ Payment : checks
+Payment |o--o{ AuditLog
+Admin |o--o{ AuditLog
+SupportEmployee |o--o{ AuditLog
+Customer |o--o{ AuditLog
 
 Customer ||--o{ CustomerStatusAction
-
 SupportEmployee ||--o{ CustomerStatusAction
 
 @enduml
