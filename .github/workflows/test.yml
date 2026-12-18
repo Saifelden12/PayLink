@@ -1,48 +1,69 @@
 
-services:
-  database:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    container_name: paylink-database
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-    ports:
-      - "1433:1433"
-    volumes:
-      - sqlserver_data:/var/opt/mssql
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' || exit 1"
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+name: CI
 
-  paylink:
-    build: .
-    container_name: paylink
-    ports:
-      - "5000:5000"
-    depends_on:
-      database:
-        condition: service_healthy
-      mock-billers:
-        condition: service_started
+on:
+  push:
+  pull_request:
 
-  mock-billers:
-    build:
-      context: .
-      dockerfile: mock-billers/Dockerfile
-    container_name: paylink-mock-billers
-    ports:
-      - "5001:5001"
-      - "5002:5002"
-      - "5003:5003"
-      - "5004:5004"
+jobs:
+  ci:
+    runs-on: ubuntu-latest
 
-volumes:
-  sqlserver_data:
+    defaults:
+      run:
+        working-directory: src
+
+    env:
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start containers
+        run: docker compose up -d
+
+      - name: Run tests with coverage
+        run: |
+          npx c8 \
+            --include="modules/**/*.js" \
+            --all \
+            --check-coverage \
+            --lines 70 \
+            --functions 70 \
+            --branches 70 \
+            --statements 70 \
+            --reporter=text \
+            --reporter=html \
+            --reporter=json-summary \
+            node --test
+
+      - name: Upload Coverage Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-coverage-report
+          path: src/coverage/
+          if-no-files-found: ignore
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down
