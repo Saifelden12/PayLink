@@ -81,7 +81,7 @@ constructor(baseURL, apiKey) {
                         amount: paymentData.amount,
                         reference: paymentData.paymentId
                     }),
-                    signal: AbortSignal.timeout(1000)
+                    signal: AbortSignal.timeout(12000)
                 }
             );
 
