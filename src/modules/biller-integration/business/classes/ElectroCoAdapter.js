@@ -1,24 +1,65 @@
 
 const BillerAdapter = require('./BillerAdapter');
+const crypto = require('crypto');
 
 class ElectroCoAdapter extends BillerAdapter {
-constructor(baseURL, apiKey) {
-    super();
+    constructor(baseURL, apiKey, secretKey) {
+        super();
 
-    this.baseURL = baseURL || 'http://localhost:5001/electroco';
-    this.apiKey = apiKey || 'mock-key';
-}
+        this.baseURL = baseURL || 'http://localhost:5001/electroco';
+        this.apiKey = apiKey || 'mock-key';
+        this.secretKey =
+            secretKey ||
+            process.env.ELECTROCO_API_SECRET ||
+            'mock-secret';
+    }
+
+    // Generate HMAC-SHA256 signature
+    generateSignature(method, path, body = '') {
+        const payload = `${method}\n${path}\n${body}`;
+
+        return crypto
+            .createHmac('sha256', this.secretKey)
+            .update(payload)
+            .digest('hex');
+    }
+
+    // Generate headers for every request
+    getHeaders(method, path, body = '') {
+        return {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${this.apiKey}`,
+            'X-ElectroCo-Signature': this.generateSignature(
+                method,
+                path,
+                body
+            )
+        };
+    }
+
+    // Include the base URL path in the signature
+    getSignaturePath(endpoint) {
+        const basePath = new URL(this.baseURL).pathname
+            .replace(/\/$/, '');
+
+        return `${basePath}${endpoint}`;
+    }
 
     async inquireBill(meterNumber) {
         try {
+            const path =
+                `/bills/${encodeURIComponent(meterNumber)}`;
+
+            const signaturePath = this.getSignaturePath(path);
+
             const response = await fetch(
-                `${this.baseURL}/bills/${encodeURIComponent(meterNumber)}`,
+                `${this.baseURL}${path}`,
                 {
                     method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${this.apiKey}`
-                    },
+                    headers: this.getHeaders(
+                        'GET',
+                        signaturePath
+                    ),
                     signal: AbortSignal.timeout(1000)
                 }
             );
@@ -32,17 +73,21 @@ constructor(baseURL, apiKey) {
                     paymentReference: null,
                     billerReference: null,
                     message: data.message || 'Bill inquiry failed',
-                    errorCode: data.errorCode || 'INQUIRY_FAILED'
+                    errorCode: data.error_code || 'INQUIRY_FAILED'
                 };
             }
+
+            // Convert piasters to pounds
+            const amountInPounds =
+                Number(data.amount_in_piasters) / 100;
 
             return {
                 success: true,
                 status: 'SUCCESS',
                 paymentReference: null,
-                billerReference: data.billReference,
-                amount: Number(data.amount),
-                customerName: data.customerName,
+                billerReference: data.bill_reference,
+                amount: amountInPounds,
+                customerName: data.customer_name,
                 message: 'Bill retrieved successfully',
                 errorCode: null
             };
@@ -68,33 +113,52 @@ constructor(baseURL, apiKey) {
 
     async sendPayment(paymentData) {
         try {
+            const path = '/payments';
+
+            const signaturePath = this.getSignaturePath(path);
+
+            // Convert pounds to piasters
+            const amountInPiasters = Math.round(
+                Number(paymentData.amount) * 100
+            );
+
+            const requestBody = JSON.stringify({
+                meter_id: paymentData.meterNumber,
+                amount_in_piasters: amountInPiasters,
+                reference_id: paymentData.paymentId
+            });
+
             const response = await fetch(
-                `${this.baseURL}/payments`,
+                `${this.baseURL}${path}`,
                 {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${this.apiKey}`
-                    },
-                    body: JSON.stringify({
-                        meterNumber: paymentData.meterNumber,
-                        amount: paymentData.amount,
-                        reference: paymentData.paymentId
-                    }),
+                    headers: this.getHeaders(
+                        'POST',
+                        signaturePath,
+                        requestBody
+                    ),
+                    body: requestBody,
                     signal: AbortSignal.timeout(12000)
                 }
             );
 
             const data = await response.json();
 
-            if (!response.ok || data.status !== 'success') {
+            if (
+                !response.ok ||
+                data.status !== 'success'
+            ) {
                 return {
                     success: false,
                     status: 'FAILED',
                     paymentReference: paymentData.paymentId,
-                    billerReference: data.transactionId || null,
-                    message: data.message || 'ElectroCo rejected payment',
-                    errorCode: data.errorCode || 'PAYMENT_REJECTED'
+                    billerReference: data.transaction_id || null,
+                    message:
+                        data.message ||
+                        'ElectroCo rejected payment',
+                    errorCode:
+                        data.error_code ||
+                        'PAYMENT_REJECTED'
                 };
             }
 
@@ -102,7 +166,7 @@ constructor(baseURL, apiKey) {
                 success: true,
                 status: 'SUCCESS',
                 paymentReference: paymentData.paymentId,
-                billerReference: data.transactionId,
+                billerReference: data.transaction_id,
                 message: 'Payment confirmed by ElectroCo',
                 errorCode: null
             };
