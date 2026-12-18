@@ -74,6 +74,17 @@ jobs:
 
       - name: Run tests with coverage
         run: |
+          TEST_FILES=$(find . -type f -name "*.test.js" \
+            ! -path "./tests/integration/*")
+
+          if [ -z "$TEST_FILES" ]; then
+            echo "No test files found"
+            exit 1
+          fi
+
+          echo "Running tests:"
+          echo "$TEST_FILES"
+
           npx c8 \
             --include="modules/**/*.js" \
             --all \
@@ -85,7 +96,7 @@ jobs:
             --reporter=text \
             --reporter=html \
             --reporter=json-summary \
-            node --test --exclude="tests/integration/**"
+            node --test $TEST_FILES
 
       - name: Upload Coverage Report
         if: always()
